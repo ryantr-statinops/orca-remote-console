@@ -1,0 +1,26 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ## Release Checklist
+
+            - [ ] Tests pass (`pytest`, `npx tsc --noEmit`, `npm run build`)
+            - [ ] Steady-state Python RSS `< 80 MB`
+            - [ ] iPhone QA sign-off
