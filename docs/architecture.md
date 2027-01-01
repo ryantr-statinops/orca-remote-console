@@ -37,7 +37,7 @@ flowchart LR
 
 ## 2. Backend & Collector Pipeline
 
-Background collectors decouple slow or blocking host/CLI calls from HTTP and WebSocket handlers. `HostCollector` samples system metrics every `5s` via `psutil`, while `OrcaCollector` runs `orca ... --json` subprocesses asynchronously with a `5s` timeout (`asyncio.wait_for`) and a `15-30s` polling interval (or on-demand). If `orca` times out under load, the collector serves the last cached payload marked with `stale: true`.
+Background collectors decouple slow or blocking host/CLI calls from HTTP and WebSocket handlers. `HostCollector` samples system metrics every `5s` via `psutil`, while `OrcaCollector` runs `orca ... --json` subprocesses asynchronously with a `5s` timeout (`asyncio.wait_for`) and a `15-30s` polling interval (or on-demand). If `orca` times out under load, the collector serves the last cached payload marked with `stale: true`. The Alert & Event Engine evaluates collector samples against the canonical thresholds defined in [API Contract & Orca Telemetry Mapping](api-and-telemetry.md#3-host-telemetry--alert-thresholds).
 
 ```mermaid
 flowchart TB
@@ -53,7 +53,7 @@ flowchart TB
 
     subgraph Core ["State, Alerts & Persistence"]
         Cache["In-Memory Snapshot Cache (with stale flag)"]
-        Alerts["Alert & Event Engine (RAM > 90%, Temp > 85C, Disk > 85%, Battery < 30%)"]
+        Alerts["Alert & Event Engine (Threshold & Failure Rules)"]
         DB[("SQLite WAL (data/telemetry.db)")]
     end
 
