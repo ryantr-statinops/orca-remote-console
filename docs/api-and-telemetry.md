@@ -10,7 +10,7 @@ This document defines the HTTP/WebSocket API exposed by the FastAPI backend (`12
 | :--- | :--- | :--- |
 | `GET /api/health` | Tailnet | Checks FastAPI liveness, SQLite `WAL` read/write status, and `orca` CLI reachability. |
 | `GET /api/snapshot` | Tailnet | Returns the latest Host metrics, GPU/services (when present), Orca Fleet state, and recent Events in a single round-trip (used on initial load and `visibilitychange` resume). |
-| `GET /api/metrics/history?range=1h\|6h\|24h\|7d\|30d` | Tailnet | Queries `host_samples` (raw `5s`, 7-day retention), `host_samples_1m` (`1m` avg/max downsampled, 30–90 day retention), and `orca_samples` from SQLite. |
+| `GET /api/metrics/history?range=1h\|6h\|24h\|7d\|30d` | Tailnet | Queries `host_samples` (raw `5s`, 7-day retention), `host_samples_1m` (`1m` avg/max downsampled, 30–90 day retention), and `orca_samples` from SQLite. Applies server-side bucketing (~120–180 points) for `24h`, `7d`, and `30d`; `disk_pct` and `battery_pct` return `null` on `7d`/`30d` ranges (only `cpu`/`ram`/`temp`/`gpu` rollups exist). |
 | `GET /metrics` | Tailnet | Exports current telemetry from the In-Memory Snapshot Cache in standard Prometheus text exposition format. |
 | `GET /api/logs` | Tailnet | On-demand log tailing: reads the latest 100–200 lines from an allowlist (`journalctl --user` / Orca logs) with 0 MB background RAM overhead. |
 | `GET /api/storage/breakdown` | Tailnet | On-demand (10-min cache) disk usage breakdown of worktrees, `~/Projects`, and Docker when Disk usage is high. |
@@ -20,7 +20,8 @@ This document defines the HTTP/WebSocket API exposed by the FastAPI backend (`12
 | `POST /api/actions/processes/{pid}/terminate` | Tailnet + Bearer | Sends a termination signal to a hung user-owned process after safety validation. |
 | `POST /api/actions/orca/restart` | Tailnet + Bearer | Restarts `orca serve` via `systemd --user` when supervised. |
 
-### Snapshot & Staleness Semantics
+### Snapshot, Schemas & Staleness Semantics
+- Prioritize defining Pydantic response schemas early in Phase 1 so `/api/snapshot`, `/api/metrics/history`, `/api/logs`, and `/api/storage/breakdown` contracts stay aligned with frontend TypeScript types.
 - All `GET /api/snapshot` and `WS /ws/live` payloads include per-collector metadata (`collected_at`, `stale: bool`).
 - If an `orca` CLI command exceeds the `5.0s` `asyncio.wait_for` timeout or returns a non-zero exit code, `OrcaCollector` preserves the last known good payload and sets `stale: true` rather than blocking the API or dropping the dashboard.
 
@@ -33,22 +34,22 @@ This document defines the HTTP/WebSocket API exposed by the FastAPI backend (`12
 | Orca CLI Command | Poll Cadence | Exact JSON Paths & Mapping |
 | :--- | :--- | :--- |
 | `orca status --json` | `15s` / on-demand | **Overview & Fleet:** `result.app.{running,pid}`, `result.runtime.{state,reachable,connectionState,appVersion}`, and `result.graph.state`. Feeds runtime-unreachable alerts. |
-| `orca diagnostics memory --json` | `15-30s` | **Overview, Fleet & `orca_samples`:** `result.app.memory` (`main`, `renderer`, `other`, `cpu`) and `result.worktrees[]` (`worktreeId`, `worktreeName`, `repoName`, `cpu`, `memory`, `sessions[]`). Memory values are reported **in bytes**; convert with `bytes // (1024 * 1024)` for `orca_samples.app_mem_mb` and `total_session_mem_mb`. |
-| `orca worktree ps --limit 30 --json` | `15-30s` | **Fleet & Workloads + `orca_samples`:** `result.worktrees[]` (`worktreeId`, `repo`, `branch`, `displayName`, `workspaceStatus`, `lastActivityAt`, `isArchived`) and `worktree_count`. |
-| `orca bot list --json` -> `orca bot item list --bot <name> --json` | `15-30s` | **Overview & Fleet:** Calling `orca bot item list --json` alone returns only the caller bot's items (`result: { botId, botName, items: [], counts: {...} }`). `OrcaCollector` must first call `orca bot list --json` (or use configured target bots) and poll `orca bot item list --bot <name> --json` per bot to aggregate fleet-wide `needs-you`, `in-progress`, and `waiting` items. |
-| `orca automations list --json` | `15-30s` | **Fleet & System Actions:** Returns `result: { automations: [], items: [], orphanCount: 0 }`. `POST /api/actions/automations/{id}/run` invokes `orca automations run <id> --json`; run history is fetched on demand per automation via `orca automations runs`. |
-| `orca ports --json` | `15-30s` | **Fleet & System:** Active listening ports associated with Orca worktrees and services. |
+| `orca diagnostics memory --json` | `15-30s` | **Overview, Fleet & `orca_samples`:** `result.app.memory` (`main`, `renderer`, `other`, `cpu`) and `result.worktrees[]` (`worktreeId`, `worktreeName`, `repoName`, `cpu`, `memory`, `sessions[]`). Memory values are reported **in bytes**; compute `app_mem_mb` from `result.app.memory` (`bytes // (1024 * 1024)`) and `total_session_mem_mb` from the sum of `result.worktrees[].memory` (`bytes // (1024 * 1024)`). |
+| `orca worktree ps --limit 30 --json` | `15-30s` | **Fleet & Workloads + `orca_samples`:** `result.worktrees[]` (`worktreeId`, `repo`, `branch`, `displayName`, `workspaceStatus`, `lastActivityAt`, `isArchived`). `worktree_count` counts only active git worktrees (filter out `workspaceKind == "folder-workspace"` and `isArchived == true`). |
+| `orca bot list --json` -> `orca bot item list --bot <name> --json` | `15-30s` | **Overview & Fleet:** Calling `orca bot item list --json` alone returns only the caller bot's items (`result: { botId, botName, items: [], counts: {...} }`). `OrcaCollector` must first call `orca bot list --json` (or use configured target bots) and poll `orca bot item list --bot <name> --json` per bot, using `.get(..., 0)` when `counts` is empty (`{}`), to aggregate fleet-wide `needs-you`, `in-progress`, and `waiting` items. |
+| `orca automations list --json` | `15-30s` | **Fleet & System Actions:** Returns `result: { automations: [], items: [], orphanCount: 0 }`. `POST /api/actions/automations/{id}/run` requires the full automation UUID and invokes `orca automations run <id> --json`; run history is fetched on demand via `orca automations runs --id <id> --limit <n> --json`. |
+| `orca ports --all --json` | `15-30s` | **Fleet & System:** Active listening ports associated with Orca worktrees and services (`--all` is required when running from `systemd --user` outside a git worktree). |
 
 ---
 
 ## 3. Host Telemetry, Watched Services & Alert Engine
 
-### Host Collector (`psutil` + `nvidia-smi`, `5s` interval)
+### Host Collector (`psutil` `5s`, `nvidia-smi` `30s`)
 `HostCollector` samples the Pop!_OS laptop every `5s` and stores rows in `host_samples` (plus 1-minute avg/max rollups in `host_samples_1m`):
 - **Compute & Memory:** Total CPU %, load average, RAM % / used MiB, Swap %.
 - **Storage & I/O:** Root filesystem (`/`) disk %, network I/O counters.
 - **Thermals & Power:** CPU/NVMe temperatures (`psutil.sensors_temperatures()` / `/sys/class/thermal`), battery percentage, and AC power state (`on_ac`).
-- **GPU / VRAM (`nvidia-smi`):** `% GPU` (`gpu_pct`), `VRAM` (`vram_used_mb` / `vram_total_mb`), and `GPU Temp` (`gpu_temp_c`). Auto-hidden in the payload and UI if no NVIDIA GPU is present.
+- **GPU / VRAM (`nvidia-smi`, `30s` interval):** `% GPU` (`gpu_pct`), `VRAM` (`vram_used_mb` / `vram_total_mb`), and `GPU Temp` (`gpu_temp_c`). Polled every `30s` (or skipped when hybrid dGPU is suspended) and auto-hidden in the payload and UI if no NVIDIA GPU is present.
 - **Processes:** Top 10 processes sorted by RAM and CPU (not persisted per-sample; included in live snapshot/WS for the `System & Actions` tab).
 
 ### Watched Services (`30s` interval)
@@ -100,6 +101,14 @@ All mobile UI text follows concise, action-oriented copy rules: use **"End proce
 - **Fleet (0 items):** `"No open bot items."`
 - **Fleet (0 filtered results):** `"No items match this filter. Clear filters to view all workloads."`
 - **System (0 events):** `"No recent events recorded."`
+- **Logs (`/api/logs`):**
+  - Loading: `"Loading logs..."`
+  - Empty: `"No log lines available for this source."`
+  - Error: `"Unable to read logs. Verify the unit or log source is available."`
+- **Storage Breakdown (`/api/storage/breakdown`):**
+  - Loading: `"Scanning disk usage..."`
+  - Empty: `"No storage breakdown data available."`
+  - Error: `"Unable to scan storage usage. Try again in a moment."`
 
 ### Error & Stale-Data Banners
 - **Stale Collector Data (`stale: true`):** `"Showing cached Orca data — latest refresh timed out."`
@@ -112,6 +121,7 @@ All mobile UI text follows concise, action-oriented copy rules: use **"End proce
 - **Action-Specific Modals:** State the verb, target object, and exact consequence; never ask `"Are you sure?"` or use `Yes` / `No` buttons:
   - **End process:** Title `"End <process_name> (PID <pid>)?"`, body `"This sends SIGTERM to the process. Unsaved work in this process may be lost."`, primary button `"End process"`, secondary `"Cancel"`.
   - **Restart Orca:** Title `"Restart Orca runtime?"`, body `"Active Orca agent sessions will briefly disconnect while the supervised service restarts."`, primary button `"Restart Orca"`, secondary `"Cancel"`.
+  - **Run automation:** Title `"Run <automation_name>?"`, body `"This starts a new automation run on the host."`, primary button `"Run automation"`, secondary `"Cancel"`.
 - **Disabled / Protected Controls:**
   - Disable or hide `"End process"` on protected processes with the label `"Protected system process"`.
   - Disable `"Restart Orca"` when `orca serve` is not managed by `systemd --user`.
