@@ -91,7 +91,8 @@ orca-remote-console/
 ├── deploy/
 │   ├── orca-remote-console.service  # systemd --user unit (Restart=always, MemoryMax=256M)
 │   ├── orca-serve.service           # systemd --user unit (orca serve --supervise)
-│   └── setup.sh                     # one-command build, env, systemd, tailscale & QR
+│   ├── setup.sh                     # one-command build, env, systemd, tailscale & QR
+│   └── update.sh                    # release/tag update, rebuild, and service restart
 ├── docs/
 └── README.md
 ```
@@ -100,7 +101,7 @@ orca-remote-console/
 
 ## CI/CD & Release Workflow
 
-- **PR Gating (`ci-gate`)**: Every pull request and push to `main` runs `.github/workflows/ci.yml` (`backend-ci` for Python 3.12 / `pytest` and `frontend-ci` for Node 20 / `tsc --noEmit` + `npm run build`, gracefully skipping uninitialized directories during bootstrap). Both feed into the single `ci-gate` status check.
+- **PR Gating (`ci-gate`)**: Every pull request and push to `main` runs `.github/workflows/ci.yml` (`backend-ci` for Python 3.12 / `ruff` + `pytest` and `frontend-ci` for Node 24 / `lint` + `tsc --noEmit` + `npm run build`, gracefully skipping uninitialized directories during bootstrap). Both feed into the single `ci-gate` status check.
 - **Branch Protection**: `main` requires pull requests with `ci-gate` passing before merge.
 - **Tag-Driven Releases & Local Updates**: Pushing a version tag (`v*`, e.g. `v0.1.0-phase1`) triggers `.github/workflows/release.yml` to publish a GitHub Release with auto-generated notes and the QA checklist. On the host, Phase 3 adds `deploy/update.sh` to pull the release/tag, rebuild, and restart the systemd user service.
 
