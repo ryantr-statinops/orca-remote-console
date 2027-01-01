@@ -2,9 +2,11 @@
 
 This runbook covers host preparation on Pop!_OS 24.04, running Orca and the console backend as supervised services, exposing HTTPS over Tailscale, and installing the PWA on iPhone.
 
+> **Availability:** **Section 1** (Pop!_OS lid-switch policy) and **Section 2a** (`orca serve --supervise`) work immediately today. **Sections 2b–4** (`systemd --user`, `tailscale serve`, and iPhone PWA) apply once Phase 1–3 implementation is complete.
+
 ---
 
-## 1. Pop!_OS Lid-Close Power Policy
+## 1. Pop!_OS Lid-Close Power Policy *(Works Today)*
 
 When operating the laptop as a headless or lid-closed agent host on AC power, prevent `systemd-logind` from suspending the machine when the lid closes:
 
@@ -18,23 +20,25 @@ When operating the laptop as a headless or lid-closed agent host on AC power, pr
    sudo systemctl restart systemd-logind
    ```
 3. Verify the laptop remains reachable over Tailscale when plugged into AC power with the lid closed.
-   > **Note:** Monitor `on_ac` and `battery_pct` alerts in the console—if AC power is disconnected, the collector emits a warning when `on_ac == false` or `battery_pct < 30%`.
+   > **Note:** Monitor `on_ac` and `battery_pct` alerts in the console—if AC power is disconnected, the collector emits a warning per [API Contract & Orca Telemetry Mapping](api-and-telemetry.md#3-host-telemetry--alert-thresholds).
 
 ---
 
 ## 2. Orca Runtime & Backend Supervision
 
-### Orca Runtime (`orca serve --supervise`)
+### 2a. Orca Runtime (`orca serve --supervise`) *(Works Today)*
 Run Orca's background runtime with supervision so agent sessions and CLI telemetry remain available:
 ```sh
 orca serve --supervise
 ```
+> **Important:** `orca serve --supervise` exits with **code 3** if Orca Desktop is already running for the same profile. Close Orca Desktop first before starting the supervised CLI server.
+
 Verify reachability with:
 ```sh
 orca status --json
 ```
 
-### Console Backend (`systemd --user`)
+### 2b. Console Backend (`systemd --user`) *(After Phase 1–3)*
 Once `backend/` and `deploy/orca-remote-console.service` are implemented:
 
 1. Generate a random `CONSOLE_TOKEN` and configure environment variables in `~/.config/orca-remote-console/env` (or the unit's `EnvironmentFile`).
@@ -56,7 +60,7 @@ Once `backend/` and `deploy/orca-remote-console.service` are implemented:
 
 ---
 
-## 3. Tailscale HTTPS (`tailscale serve`)
+## 3. Tailscale HTTPS (`tailscale serve`) *(After Phase 1–3)*
 
 Expose the local single-origin FastAPI server over your private Tailnet with automatic TLS certificates:
 
@@ -77,7 +81,7 @@ tailscale serve off
 
 ---
 
-## 4. iPhone Setup (Add to Home Screen)
+## 4. iPhone Setup (Add to Home Screen) *(After Phase 1–3)*
 
 1. Ensure the **Tailscale** app is installed and connected on your iPhone (same Tailnet as the laptop).
 2. Open **Safari** on iPhone and navigate to `https://<laptop>.<tailnet>.ts.net`.
