@@ -50,7 +50,7 @@ flowchart TB
     end
 
     subgraph Collectors ["Async Background Collectors"]
-        HostColl["HostCollector (psutil + nvidia-smi, 5s interval)"]
+        HostColl["HostCollector (psutil 5s + nvidia-smi 30s)"]
         SvcColl["ServiceCollector (WATCHED_SERVICES, 30s interval)"]
         OrcaColl["OrcaCollector (subprocess --json, 5s timeout, 15-30s TTL)"]
     end
@@ -94,9 +94,11 @@ flowchart TB
 
 ---
 
-## 3. iOS PWA Lifecycle & Reconnect
+## 3. iOS PWA Lifecycle, Service Worker & Reconnect
 
 iOS Safari suspends WebSocket connections when the iPhone screen locks or the PWA moves to the background. To prevent stale dashboards on resume, the frontend listens to `visibilitychange` (`hidden` -> `visible`), immediately fetches `GET /api/snapshot` for a single-round-trip full state sync (`< 1s`), and reconnects `WS /ws/live` with exponential backoff.
+
+To ensure iOS Safari never serves stale cached telemetry or blocks WebSocket/SSE upgrades, `vite-plugin-pwa` configures `NetworkOnly` runtime caching and `navigateFallbackDenylist` for `/api/*`, `/ws/*`, and `/metrics`.
 
 ```mermaid
 sequenceDiagram
@@ -136,7 +138,7 @@ sequenceDiagram
 Telemetry is stored in `data/telemetry.db` using SQLite `WAL` mode so concurrent reads from FastAPI never block collector writes. An hourly pruning and rollup job enforces retention:
 - **7 days** for raw `5s` `host_samples` (~120k rows/week, `< 15 MB`) and `orca_samples`.
 - **30–90 days** for 1-minute downsampled `host_samples_1m` (avg/max rollups per minute).
-- **30 days** for `alert_events` (including `acked` and `acked_at`).
+- **30 days** for `alert_events` (including `rule_id`, `acked`, `acked_at`, and `resolved_at` so alert anti-spam state survives backend restarts).
 
 ```mermaid
 erDiagram
@@ -175,11 +177,13 @@ erDiagram
     alert_events {
         integer id PK "Auto-increment event ID"
         integer ts "Unix timestamp (seconds)"
+        text rule_id "Alert rule identifier for cooldown persistence"
         text severity "info | warning | critical"
         text source "host | service | orca | action"
         text message "Human-readable alert or action summary"
         integer acked "0 if unacknowledged, 1 if acked"
         integer acked_at "Unix timestamp when acknowledged (nullable)"
+        integer resolved_at "Unix timestamp when condition cleared (nullable)"
     }
 ```
 
