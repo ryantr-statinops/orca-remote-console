@@ -46,8 +46,8 @@ Once `backend/`, `frontend/`, and `deploy/` are implemented, run the one-command
 `deploy/setup.sh` automates:
 1. Installing backend dependencies and building `frontend/dist/`.
 2. Generating a random `CONSOLE_TOKEN` into `~/.config/orca-remote-console/env` (`chmod 600`), alongside optional `WATCHED_SERVICES` (e.g. `tailscaled,docker,postgresql`) and `INotifier` settings (disabled by default via `NoOpNotifier`).
-3. Enabling user linger (`loginctl enable-linger "$USER"`), installing `deploy/orca-serve.service` (`orca serve --supervise` on boot) and `deploy/orca-remote-console.service` (`Restart=always`, `RestartSec=3`, `MemoryHigh=90M`, `MemoryMax=120M`), and starting both units.
-4. Running `tailscale serve --bg http://127.0.0.1:8420`.
+3. Enabling user linger (`loginctl enable-linger "$USER"`), checking whether Orca Desktop is already running, installing `deploy/orca-serve.service` (`orca serve --supervise` on boot with `RestartPreventExitStatus=3` to prevent crash-loops when Orca Desktop is open) and `deploy/orca-remote-console.service` (`Restart=always`, `RestartSec=3`, `MemoryHigh=90M`, `MemoryMax=256M`), and starting both units.
+4. Running `tailscale serve --bg http://127.0.0.1:8420` (reminding you to run `sudo tailscale set --operator=$USER` if Tailscale operator permissions are not yet set).
 5. Printing a terminal QR code for `https://<laptop>.<tailnet>.ts.net/#token=<CONSOLE_TOKEN>`.
 
 Manual unit verification:
@@ -80,13 +80,13 @@ tailscale serve off
 ### QR Onboarding & Add to Home Screen
 1. Ensure the **Tailscale** app is installed and connected on your iPhone (same Tailnet as the laptop).
 2. Scan the terminal QR code printed by `deploy/setup.sh` (or open `https://<laptop>.<tailnet>.ts.net/#token=<CONSOLE_TOKEN>` in **Safari**).
-3. The PWA automatically saves `CONSOLE_TOKEN` to `localStorage` and calls `history.replaceState` to strip `#token=` from the URL.
+3. When opened inside the installed Home Screen PWA (`display-mode: standalone`), the client saves `CONSOLE_TOKEN` to `localStorage` and calls `history.replaceState` to strip `#token=` from the URL (or you can paste/update the token anytime in Tab 3 **Token Settings**).
 4. Tap the Safari **Share** button and select **Add to Home Screen**.
 5. Launch `orca-remote-console` from the Home Screen icon.
 
 ### iPhone QA Checklist
 - [ ] **Install & Safe Area:** Opens full-screen from Home Screen with bottom 3-tab bar (`Overview`, `Fleet`, `System`) clear of the Home Indicator.
-- [ ] **Live Telemetry & Charts:** Displays CPU, RAM, Temp, Battery/AC, Orca Runtime, Worktrees, and synchronized ECharts history (`1h` / `6h` / `24h`).
-- [ ] **Lock/Unlock Resync:** Lock the iPhone screen for 5 minutes, unlock, and reopen the PWA—`visibilitychange` triggers `GET /api/snapshot` and resynchronizes state in `< 1s`.
-- [ ] **Protected Controls:** Control-plane actions (`End process`, `Restart Orca`, `Run automation`) prompt with Bottom Action Sheets and return clear status/error messages (e.g., when Orca is running via Desktop vs `systemd --user`).
-- [ ] **Resource Budget:** Steady-state backend RSS remains under `80 MB` (`MemoryHigh=90M`, `MemoryMax=120M`).
+- [ ] **Live Telemetry & Charts:** Displays CPU, RAM, Temp, Battery/AC, Orca Runtime, Worktrees, and synchronized ECharts history (`1h / 6h / 24h / 7d / 30d`).
+- [ ] **Lock/Unlock Resync:** Lock the iPhone screen for 5 minutes, unlock, and reopen the PWA—`visibilitychange` triggers `GET /api/snapshot` and resynchronizes state from the `In-Memory Snapshot Cache` in `< 1s`.
+- [ ] **Protected Controls & Token:** Control-plane actions (`End process`, `Restart Orca`, `Run automation`) prompt with Bottom Action Sheets, return clear status/error messages (e.g., when Orca is running via Desktop vs `systemd --user`), and `CONSOLE_TOKEN` persists inside the Home Screen PWA.
+- [ ] **Resource Budget:** Steady-state backend RSS remains under `80 MB` (`MemoryHigh=90M`, `MemoryMax=256M`).
