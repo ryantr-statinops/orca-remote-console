@@ -16,8 +16,8 @@ flowchart LR
     end
 
     subgraph P2_Detail ["Phase 2 Deliverables"]
-        P2A["React + Vite + Tailwind + Manifest/SW"]
-        P2B["3 Tabs (Overview, Fleet, System)"]
+        P2A["React + Vite (vite-plugin-pwa) + Tailwind + ECharts"]
+        P2B["3 Tabs (Overview, Fleet, System) + Bottom Action Sheets"]
         P2C["visibilitychange + /api/snapshot Sync"]
     end
 
@@ -41,11 +41,11 @@ flowchart LR
 - Write unit and integration tests for CLI JSON parsers, SQLite retention/1m rollups, alert cooldown/hysteresis/ack, `INotifier`, and Bearer/UID/log-allowlist guardrails.
 
 ### Phase 2 — Mobile PWA MVP (~1–2 days)
-- Initialize `frontend/` (`React`, `Vite`, `Tailwind`), `manifest.webmanifest`, app icons (`192x192`, `512x512`), and Service Worker.
-- Build the 3 mobile-first tabs with iOS-style bottom navigation (`Overview`, `Fleet`, `System`):
+- Initialize `frontend/` (`React`, `Vite` with `vite-plugin-pwa`, `Tailwind CSS`, `Apache ECharts`), `manifest.webmanifest`, app icons (`192x192`, `512x512`), and Service Worker, following [Phase 2 UI Design System & ECharts Specification](ui-design.md).
+- Build the 3 mobile-first tabs with iOS-style bottom navigation (`Overview`, `Fleet`, `System`), Bottom Action Sheet confirmations, and `#token=...` URL hash onboarding:
   1. **Overview:** Headroom gauges (CPU, RAM, Temp, Battery, auto-hidden GPU/VRAM when absent), watched services, Orca Runtime status, active worktree/item counts, and ackable alert banners.
   2. **Fleet & Workloads:** Worktree/Agent list with per-session RAM, active ports, Bots & Items (`needs-you` highlighted), and recent Automations.
-  3. **System & Actions:** `1h` / `6h` / `24h` / `7d` / `30d` history charts, Top Processes with safe **End process** action, on-demand Logs & Storage Breakdown views, Quick Actions, and Event Timeline.
+  3. **System & Actions:** Synchronized `Apache ECharts` history charts (`1h` / `6h` / `24h` / `7d` / `30d` with touch-scrubbing readout bar, Pause-on-Inspect, and Spike-to-Context alert markers), Top Processes with safe **End process** action, on-demand Logs & Storage Breakdown views, Quick Actions, and Event Timeline.
 - Implement `visibilitychange` (`hidden` -> `visible`) handler calling `GET /api/snapshot` + WebSocket exponential-backoff reconnect.
 - Serve compiled `dist/` directly from FastAPI on `127.0.0.1:8420`.
 
@@ -79,6 +79,7 @@ orca-remote-console/
 │   │   ├── services/
 │   │   ├── hooks/
 │   │   ├── components/
+│   │   │   └── charts/            # Apache ECharts components (sync, scrub readout, markers)
 │   │   └── pages/
 │   └── package.json
 ├── deploy/
