@@ -8,7 +8,7 @@ This document is the canonical specification for the `orca-remote-console` mobil
 
 - **Framework & Bundler:** `React` + `Vite` (`vite-plugin-pwa` for `manifest.webmanifest` and Service Worker lifecycle)
 - **Styling:** `Tailwind CSS`
-- **Charts:** `Apache ECharts` under `frontend/src/components/charts/`
+- **Charts:** Tree-shaken `Apache ECharts` (`echarts/core`) under `frontend/src/components/charts/`
 
 ---
 
@@ -41,17 +41,19 @@ This document is the canonical specification for the `orca-remote-console` mobil
 - Destructive and supervised actions (**End process**, **Restart Orca**, **Run automation**) open a thumb-reachable **Bottom Action Sheet** for confirmation rather than a centered desktop dialog.
 - All modal copy, empty states, error/stale banners, and toast messages follow the canonical definitions in [API Contract & Orca Telemetry Mapping](api-and-telemetry.md#5-ui-copy-empty-states--confirmation-modals).
 
-### Token Onboarding (`#token=...`)
+### Token Onboarding (`#token=...`) & Settings
 - Supports onboarding via QR code or Tailnet URL containing a hash fragment (`#token=<CONSOLE_TOKEN>`).
-- On load, the client reads `#token=...`, stores `CONSOLE_TOKEN` in `localStorage`, and immediately strips the hash fragment from `window.location` (`history.replaceState`) so the token is not retained in browser history.
+- **iOS Standalone `localStorage` Isolation:** Because iOS Safari and an installed Home Screen PWA (`display-mode: standalone`) use separate `localStorage` partitions, only call `history.replaceState` to strip `#token=` when running in `display-mode: standalone` (preserve `#token=` in Safari so it carries over on **Add to Home Screen**).
+- **Token Settings (Tab 3):** Include a **Token Settings** section in Tab 3 (`System & Actions`) so the user can paste or update `CONSOLE_TOKEN` directly inside the installed PWA.
 
 ---
 
 ## 4. Apache ECharts Mobile Interaction & Streaming UX
 
-All time-series charts (`1h`, `6h`, `24h`, `7d`, `30d`) are built with `Apache ECharts` in `frontend/src/components/charts/` and optimized for one-handed touch interaction:
+All time-series charts (`1h`, `6h`, `24h`, `7d`, `30d`) are built with tree-shaken `echarts/core` in `frontend/src/components/charts/` and rendered together in **Tab 3 (`System & Actions`)** so synchronized charts share the same viewport:
 
-1. **Touch-Scrubbing + Fixed Readout Bar:** Scrubbing across a chart updates a fixed readout bar pinned *above* the chart canvas so the user's finger never obscures the active timestamp or metric values.
-2. **Synchronized Multi-Chart (`echarts.connect`):** Crosshair and zoom state are synchronized across Host metrics (CPU / Temperature) and Orca Worktree RAM charts so spikes can be correlated at a glance.
-3. **Pause-on-Inspect ("Jump to Live"):** When the user pans or pinches to zoom into historical data, live `5s` auto-scrolling pauses automatically and displays a **"Jump to Live"** button to snap back to the streaming edge.
-4. **Spike-to-Context (Alert Markers):** `alert_events` are rendered as markers directly on the timeline; tapping a marker opens the surrounding event and on-demand log context (`/api/logs`).
+1. **Touch-Scrubbing vs. Vertical Scroll Gesture Rule:** Normal vertical/horizontal swipes scroll the page without trapping the user on a chart. Touch-scrubbing activates via a **Scrub** toggle or press-and-hold gesture.
+2. **Fixed Readout Bar:** Scrubbing across a chart updates a fixed readout bar pinned *above* the chart canvas so the user's finger never obscures the active timestamp or metric values.
+3. **Synchronized Multi-Chart (`echarts.connect`):** Host metrics (`Host CPU / Temp`) and `Orca Worktree RAM` are placed together in Tab 3 with `echarts.connect` syncing crosshair and zoom state across both charts.
+4. **Pause-on-Inspect ("Jump to Live"):** When the user pans or pinches to zoom into historical data, live `5s` auto-scrolling pauses automatically and displays a **"Jump to Live"** button to snap back to the streaming edge.
+5. **Spike-to-Context (Alert Markers):** `alert_events` are rendered as markers directly on the timeline; tapping a marker opens the surrounding event and on-demand log context (`/api/logs`).
