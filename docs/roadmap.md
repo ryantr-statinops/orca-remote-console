@@ -10,9 +10,9 @@ flowchart LR
     P2 --> P3["Phase 3: Hardening & Service (~0.5 days)"]
 
     subgraph P1_Detail ["Phase 1 Deliverables"]
-        P1A["FastAPI + SQLite WAL + Retention"]
-        P1B["HostCollector (psutil) & OrcaCollector"]
-        P1C["Unit & Integration Tests"]
+        P1A["FastAPI + SQLite WAL + 1m Rollup"]
+        P1B["Host/GPU, Services & Orca Collectors"]
+        P1C["AlertEngine (Cooldown/Ack/INotifier), /metrics, /logs, /storage"]
     end
 
     subgraph P2_Detail ["Phase 2 Deliverables"]
@@ -33,18 +33,19 @@ flowchart LR
 ## Phase Breakdown
 
 ### Phase 1 — Backend Core & Collectors (~1–2 days)
-- Initialize `backend/` (Python 3.12, `FastAPI`, `psutil`, `uvicorn`) using a Hexagonal (Ports & Adapters) layout.
-- Set up `SQLite` in `WAL` mode (`data/telemetry.db`) with hourly retention pruning per [System Architecture](architecture.md#4-sqlite-schema--retention).
-- Implement `HostCollector` (`5s` interval) and `OrcaCollector` (`status`, `diagnostics memory`, `worktree ps`, `bot list` -> `bot item list --bot <name>`, `automations list` with `5.0s` timeout and `stale: true` fallback).
-- Implement Alert Engine, `GET /api/health`, `GET /api/snapshot`, `GET /api/metrics/history`, `WS /ws/live`, and Bearer-protected `POST /api/actions/*`.
-- Write unit and integration tests for CLI JSON parsers, SQLite retention pruning, and Bearer/UID action guardrails.
+- Initialize `backend/` (Python 3.12, `FastAPI`, `psutil`, `uvicorn`) using a Hexagonal (Ports & Adapters) layout, including `INotifier` in `domain/ports.py`.
+- Set up `SQLite` in `WAL` mode (`data/telemetry.db`) with raw `5s` `host_samples` + `1m` downsampled `host_samples_1m` rollups and hourly retention pruning per [System Architecture](architecture.md#4-sqlite-schema--retention).
+- Implement `HostCollector` (`psutil` + optional `nvidia-smi` GPU/VRAM/Temp, `5s`), `ServiceCollector` (`WATCHED_SERVICES`, `30s`), and `OrcaCollector` (`status`, `diagnostics memory`, `worktree ps`, `bot list` -> `bot item list --bot <name>`, `automations list`, `ports` with `5.0s` timeout and `stale: true` fallback).
+- Implement `AlertEngine` with hysteresis, 5–10 min cooldown, `POST /api/events/{id}/ack`, and `INotifier` (`Webhook` / `orca bot post` for `critical` alerts).
+- Implement `GET /api/health`, `GET /api/snapshot`, `GET /api/metrics/history`, `GET /metrics` (Prometheus text exposition from cache), `GET /api/logs` (allowlisted tailing, 0 MB background RAM), `GET /api/storage/breakdown` (on-demand + 10-min cache), `WS /ws/live`, and Bearer-protected `POST /api/actions/*`.
+- Write unit and integration tests for CLI JSON parsers, SQLite retention/1m rollups, alert cooldown/hysteresis/ack, `INotifier`, and Bearer/UID/log-allowlist guardrails.
 
 ### Phase 2 — Mobile PWA MVP (~1–2 days)
 - Initialize `frontend/` (`React`, `Vite`, `Tailwind`), `manifest.webmanifest`, app icons (`192x192`, `512x512`), and Service Worker.
 - Build the 3 mobile-first tabs with iOS-style bottom navigation (`Overview`, `Fleet`, `System`):
-  1. **Overview:** Headroom gauges (CPU, RAM, Temp, Battery), Orca Runtime status, active worktree/item counts, and alert banners.
-  2. **Fleet & Workloads:** Worktree/Agent list with per-session RAM, Bots & Items (`needs-you` highlighted), and recent Automations.
-  3. **System & Actions:** `1h` / `6h` / `24h` history charts, Top Processes with safe **End process** action, Quick Actions, and Event Timeline.
+  1. **Overview:** Headroom gauges (CPU, RAM, Temp, Battery, auto-hidden GPU/VRAM when absent), watched services, Orca Runtime status, active worktree/item counts, and ackable alert banners.
+  2. **Fleet & Workloads:** Worktree/Agent list with per-session RAM, active ports, Bots & Items (`needs-you` highlighted), and recent Automations.
+  3. **System & Actions:** `1h` / `6h` / `24h` / `7d` / `30d` history charts, Top Processes with safe **End process** action, on-demand Logs & Storage Breakdown views, Quick Actions, and Event Timeline.
 - Implement `visibilitychange` (`hidden` -> `visible`) handler calling `GET /api/snapshot` + WebSocket exponential-backoff reconnect.
 - Serve compiled `dist/` directly from FastAPI on `127.0.0.1:8420`.
 
@@ -60,13 +61,13 @@ orca-remote-console/
 ├── backend/
 │   ├── app/
 │   │   ├── domain/
-│   │   │   ├── models.py          # Core telemetry, fleet, and alert entities
-│   │   │   └── ports.py           # Collector, repository, and action protocols
-│   │   ├── application/           # Use-cases (snapshot, alerts, retention, actions)
-│   │   ├── adapters/              # psutil host, orca CLI, SQLite WAL, process/systemd
+│   │   │   ├── models.py          # Telemetry, fleet, GPU, service, and alert entities
+│   │   │   └── ports.py           # Collector, repository, action, and INotifier protocols
+│   │   ├── application/           # Use-cases (snapshot, AlertEngine, 1m rollup/retention, actions)
+│   │   ├── adapters/              # psutil/nvidia-smi, systemd services, orca CLI, SQLite WAL, INotifier, log/storage
 │   │   └── entrypoints/
 │   │       ├── main.py            # FastAPI entry, static PWA serve, lifespan
-│   │       └── routers/           # telemetry.py, actions.py
+│   │       └── routers/           # telemetry.py, metrics.py, logs.py, storage.py, ack.py, actions.py
 │   ├── tests/
 │   │   ├── unit/
 │   │   └── integration/
@@ -91,7 +92,8 @@ orca-remote-console/
 ## Acceptance Criteria
 
 - [ ] Accessible at `https://<laptop>.<tailnet>.ts.net` on iPhone and installable as a PWA via **Add to Home Screen**.
-- [ ] Displays real-time CPU, RAM, Temperature, Battery/AC, Top Processes, and `1h` / `6h` / `24h` historical charts.
-- [ ] Accurately displays Orca Runtime status, Worktrees with per-session RAM, open Items (`needs-you`, `in-progress`, `waiting`), and Automations.
+- [ ] Displays real-time CPU, RAM, Temperature, Battery/AC, optional NVIDIA GPU/VRAM, watched services, Top Processes, and `1h` / `6h` / `24h` / `7d` / `30d` historical charts (backed by `host_samples` + `host_samples_1m`).
+- [ ] Accurately displays Orca Runtime status, Worktrees with per-session RAM, active ports, open Items (`needs-you`, `in-progress`, `waiting`), and Automations.
+- [ ] Supports alert cooldown/hysteresis, `POST /api/events/{id}/ack`, proactive `INotifier` (`critical`) delivery, `GET /metrics` Prometheus export, on-demand `GET /api/logs`, and cached `GET /api/storage/breakdown`.
 - [ ] Reopening the PWA after locking the iPhone screen for 5 minutes automatically resynchronizes state in `< 1s`.
 - [ ] Steady-state background RAM usage of the Python backend remains `< 80 MB`.
