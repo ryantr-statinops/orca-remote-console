@@ -41,7 +41,7 @@ orca status --json
 ### 2b. Console Backend (`systemd --user`) *(After Phase 1–3)*
 Once `backend/` and `deploy/orca-remote-console.service` are implemented:
 
-1. Generate a random `CONSOLE_TOKEN` and configure environment variables in `~/.config/orca-remote-console/env` (or the unit's `EnvironmentFile`).
+1. Generate a random `CONSOLE_TOKEN` and configure environment variables in `~/.config/orca-remote-console/env` (or the unit's `EnvironmentFile`), including optional `WATCHED_SERVICES` (e.g. `tailscaled,docker,postgresql`) and `INotifier` settings (`NOTIFY_WEBHOOK_URL` or `orca bot post` target for `critical` alerts).
 2. Enable linger so user services survive logout if needed:
    ```sh
    loginctl enable-linger "$USER"
