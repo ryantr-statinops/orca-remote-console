@@ -9,7 +9,7 @@
 - **Backend:** Python 3.12 (`FastAPI` + `psutil`) bound strictly to `127.0.0.1:8420`, exposing REST, WebSocket, and Prometheus `/metrics` plus on-demand log tailing and storage breakdown
 - **Storage:** `SQLite` in `WAL` mode with `1m` downsampling (see [System Architecture](docs/architecture.md#4-sqlite-schema--retention) for schema and retention)
 - **Alerting:** Cooldown/hysteresis `AlertEngine` with event acknowledgement and `INotifier` (`Webhook` / `orca bot post`) for `critical` alerts
-- **Frontend:** Mobile-first PWA (`React` + `Vite` + `Tailwind`), served from FastAPI as a single-origin `dist/` bundle
+- **Frontend:** Mobile-first PWA (`React` + `Vite` with `vite-plugin-pwa` + `Tailwind CSS` + `Apache ECharts`), served from FastAPI as a single-origin `dist/` bundle
 - **Navigation & Sync:** 3 tabs (`Overview`, `Fleet & Workloads`, `System & Actions`) with automatic `visibilitychange` -> `GET /api/snapshot` resynchronization and `WS /ws/live` reconnect
 - **Transport & Auth:** `tailscale serve` (`.ts.net` HTTPS) + Bearer token middleware on control-plane actions (`POST /api/actions/*`)
 
@@ -39,5 +39,6 @@ For host preparation (`HandleLidSwitchExternalPower=ignore`, `orca serve --super
 - [Documentation Index](docs/README.md) — Overview and role-based reading guide.
 - [System Architecture](docs/architecture.md) — Goals, trust boundaries, collector pipeline, iOS PWA lifecycle, and SQLite ER schema.
 - [API Contract & Orca Telemetry Mapping](docs/api-and-telemetry.md) — REST/WS endpoints, `orca ... --json` mappings, alert thresholds, action guardrails, and UI copy standards.
+- [Phase 2 UI Design System & ECharts Spec](docs/ui-design.md) — Dark Telemetry OLED tokens, iPhone safe-area 3-tab ergonomics, Bottom Action Sheets, and synchronized Apache ECharts interactions.
 - [Implementation Roadmap](docs/roadmap.md) — 3-phase delivery plan, hexagonal target layout, and acceptance criteria.
 - [Operations Runbook](docs/runbook.md) — Pop!_OS power policy, `orca serve --supervise`, `tailscale serve`, and iPhone PWA installation.
