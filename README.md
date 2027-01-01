@@ -2,12 +2,13 @@
 
 **Orca-centric Agent Platform Mission Control & Host Observability PWA for iPhone via Tailscale.**
 
-`orca-remote-console` gives you a mobile-first iPhone dashboard to monitor your Orca agent fleet (runtime health, bots, `needs-you` items, automations, and active worktrees) alongside the host laptop's headroom (CPU, RAM/Swap, Disk, CPU/NVMe temperature, battery/AC state, and top processes) — delivered over HTTPS through `tailscale serve` with zero public port exposure.
+`orca-remote-console` gives you a mobile-first iPhone dashboard to monitor your Orca agent fleet (runtime health, bots, `needs-you` items, automations, active ports, and worktrees) alongside the host laptop's headroom (CPU, RAM/Swap, Disk, CPU/NVMe temperature, optional NVIDIA GPU/VRAM, watched services, battery/AC state, and top processes) — delivered over HTTPS through `tailscale serve` with zero public port exposure.
 
 ## Tech Stack
 
-- **Backend:** Python 3.12 (`FastAPI` + `psutil`) bound strictly to `127.0.0.1:8420`
-- **Storage:** `SQLite` in `WAL` mode (see [System Architecture](docs/architecture.md#4-sqlite-schema--retention) for schema and retention)
+- **Backend:** Python 3.12 (`FastAPI` + `psutil`) bound strictly to `127.0.0.1:8420`, exposing REST, WebSocket, and Prometheus `/metrics` plus on-demand log tailing and storage breakdown
+- **Storage:** `SQLite` in `WAL` mode with `1m` downsampling (see [System Architecture](docs/architecture.md#4-sqlite-schema--retention) for schema and retention)
+- **Alerting:** Cooldown/hysteresis `AlertEngine` with event acknowledgement and `INotifier` (`Webhook` / `orca bot post`) for `critical` alerts
 - **Frontend:** Mobile-first PWA (`React` + `Vite` + `Tailwind`), served from FastAPI as a single-origin `dist/` bundle
 - **Navigation & Sync:** 3 tabs (`Overview`, `Fleet & Workloads`, `System & Actions`) with automatic `visibilitychange` -> `GET /api/snapshot` resynchronization and `WS /ws/live` reconnect
 - **Transport & Auth:** `tailscale serve` (`.ts.net` HTTPS) + Bearer token middleware on control-plane actions (`POST /api/actions/*`)
