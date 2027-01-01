@@ -22,8 +22,8 @@ flowchart LR
     end
 
     subgraph P3_Detail ["Phase 3 Deliverables"]
-        P3A["systemd --user Unit"]
-        P3B["tailscale serve HTTPS"]
+        P3A["deploy/orca-serve & console systemd units"]
+        P3B["deploy/setup.sh + tailscale serve + QR"]
         P3C["iPhone Add to Home Screen QA"]
     end
 ```
@@ -36,7 +36,7 @@ flowchart LR
 - Initialize `backend/` (Python 3.12, `FastAPI`, `psutil`, `uvicorn`) using a Hexagonal (Ports & Adapters) layout, including `INotifier` in `domain/ports.py`.
 - Set up `SQLite` in `WAL` mode (`data/telemetry.db`) with raw `5s` `host_samples` + `1m` downsampled `host_samples_1m` rollups and hourly retention pruning per [System Architecture](architecture.md#4-sqlite-schema--retention).
 - Implement `HostCollector` (`psutil` + optional `nvidia-smi` GPU/VRAM/Temp, `5s`), `ServiceCollector` (`WATCHED_SERVICES`, `30s`), and `OrcaCollector` (`status`, `diagnostics memory`, `worktree ps`, `bot list` -> `bot item list --bot <name>`, `automations list`, `ports` with `5.0s` timeout and `stale: true` fallback).
-- Implement `AlertEngine` with hysteresis, 5–10 min cooldown, `POST /api/events/{id}/ack`, and `INotifier` (`Webhook` / `orca bot post` for `critical` alerts).
+- Implement `AlertEngine` with hysteresis, 5–10 min cooldown, `POST /api/events/{id}/ack`, and `INotifier` port (defaulting to `NoOpNotifier` for in-app PWA alerting, extensible to Webhook / `orca bot post`).
 - Implement `GET /api/health`, `GET /api/snapshot`, `GET /api/metrics/history`, `GET /metrics` (Prometheus text exposition from cache), `GET /api/logs` (allowlisted tailing, 0 MB background RAM), `GET /api/storage/breakdown` (on-demand + 10-min cache), `WS /ws/live`, and Bearer-protected `POST /api/actions/*`.
 - Write unit and integration tests for CLI JSON parsers, SQLite retention/1m rollups, alert cooldown/hysteresis/ack, `INotifier`, and Bearer/UID/log-allowlist guardrails.
 
@@ -50,7 +50,8 @@ flowchart LR
 - Serve compiled `dist/` directly from FastAPI on `127.0.0.1:8420`.
 
 ### Phase 3 — Hardening & Service-ification (~0.5 days)
-- Install `deploy/orca-remote-console.service` as a `systemd --user` unit, configure `tailscale serve`, and complete iPhone Add to Home Screen verification following [Operations Runbook](runbook.md).
+- Add `deploy/orca-serve.service` (auto-start `orca serve --supervise` with `loginctl enable-linger "$USER"`) and `deploy/orca-remote-console.service` (`Restart=always`, `RestartSec=3`, `MemoryHigh=90M`, `MemoryMax=120M`).
+- Add `deploy/setup.sh` one-command setup (build/install, generate `CONSOLE_TOKEN` with `chmod 600`, enable systemd user services, configure `tailscale serve`, and print terminal QR `#token=`), and complete iPhone QA following [Operations Runbook](runbook.md).
 
 ---
 
@@ -83,7 +84,9 @@ orca-remote-console/
 │   │   └── pages/
 │   └── package.json
 ├── deploy/
-│   └── orca-remote-console.service  # systemd --user unit
+│   ├── orca-remote-console.service  # systemd --user unit (Restart=always, MemoryMax=120M)
+│   ├── orca-serve.service           # systemd --user unit (orca serve --supervise)
+│   └── setup.sh                     # one-command build, env, systemd, tailscale & QR
 ├── docs/
 └── README.md
 ```
