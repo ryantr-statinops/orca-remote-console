@@ -64,7 +64,7 @@ Evaluated on each collector cycle; matching conditions emit an event to SQLite (
 - **Orca Runtime Unreachable:** `orca status --json` fails, times out, or reports `result.runtime.reachable == false`
 - **Automation / Watched Service Failure:** `orca automations list --json` / `orca automations runs` reports a failed run, or a `WATCHED_SERVICES` unit transitions to `failed`
 - **Anti-Spam (Cooldown & Hysteresis):** `AlertEngine` applies hysteresis (recovery margin below the trigger threshold) and a **5–10 minute cooldown** per alert rule to prevent repeated alert spam.
-- **Proactive Notification (`INotifier`):** Dispatches `critical` alerts via configured **Webhook** or `orca bot post` when the iPhone screen is locked and WebSocket clients are offline.
+- **Proactive Notification (`INotifier`):** Disabled by default (`NoOpNotifier` adapter — in-app PWA alerting only). Keeps the `INotifier` port extensible for future **Webhook** or `orca bot post` delivery of `critical` alerts when the iPhone screen is locked.
 
 ---
 
@@ -81,7 +81,7 @@ Control-plane endpoints (`POST /api/actions/*` and `POST /api/events/{id}/ack`) 
 4. **Log Tailing Allowlist (`GET /api/logs`):**
    - Restricts log reads strictly to allowlisted `journalctl --user` units and Orca log files; arbitrary filesystem paths are rejected.
 5. **Supervised Orca Restart (`POST /api/actions/orca/restart`):**
-   - Executes only via `systemd --user` unit control when `orca serve` is supervised; never issues raw `kill -9` against the Orca supervisor.
+   - Detects whether Orca is running via Orca Desktop or `systemd --user` (`orca-serve.service`), executes only via `systemd --user` unit control when supervised, and returns a clear status/error message if running under Orca Desktop instead of issuing raw `kill -9`.
 6. **Audit Events:** Every accepted or rejected control-plane action writes an `action` record to the `alert_events` table in SQLite.
 
 ---
