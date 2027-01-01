@@ -59,6 +59,11 @@ flowchart LR
 
 ```text
 orca-remote-console/
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml                 # PR & main CI (backend-ci, frontend-ci, ci-gate)
+│   │   └── release.yml            # Tag-driven GitHub Release workflow (v*)
+│   └── PULL_REQUEST_TEMPLATE.md   # Standard PR summary, tests, and review checklist
 ├── backend/
 │   ├── app/
 │   │   ├── domain/
@@ -90,6 +95,14 @@ orca-remote-console/
 ├── docs/
 └── README.md
 ```
+
+---
+
+## CI/CD & Release Workflow
+
+- **PR Gating (`ci-gate`)**: Every pull request and push to `main` runs `.github/workflows/ci.yml` (`backend-ci` for Python 3.12 / `pytest` and `frontend-ci` for Node 20 / `tsc --noEmit` + `npm run build`, gracefully skipping uninitialized directories during bootstrap). Both feed into the single `ci-gate` status check.
+- **Branch Protection**: `main` requires pull requests with `ci-gate` passing before merge.
+- **Tag-Driven Releases & Local Updates**: Pushing a version tag (`v*`, e.g. `v0.1.0-phase1`) triggers `.github/workflows/release.yml` to publish a GitHub Release with auto-generated notes and the QA checklist. On the host, Phase 3 adds `deploy/update.sh` to pull the release/tag, rebuild, and restart the systemd user service.
 
 ---
 
