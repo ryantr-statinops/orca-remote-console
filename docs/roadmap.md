@@ -12,7 +12,7 @@ flowchart LR
     subgraph P1_Detail ["Phase 1 Deliverables"]
         P1A["FastAPI + SQLite WAL + Retention"]
         P1B["HostCollector (psutil) & OrcaCollector"]
-        P1C["Unit Tests (Parser, DB, Auth)"]
+        P1C["Unit & Integration Tests"]
     end
 
     subgraph P2_Detail ["Phase 2 Deliverables"]
@@ -33,25 +33,23 @@ flowchart LR
 ## Phase Breakdown
 
 ### Phase 1 — Backend Core & Collectors (~1–2 days)
-- Initialize `backend/` (Python 3.12, `FastAPI`, `psutil`, `uvicorn`).
-- Set up `SQLite` in `WAL` mode (`data/telemetry.db`) with hourly retention pruning (7 days for `host_samples` and `orca_samples`, 30 days for `events`).
-- Implement `HostCollector` (`5s` interval) and `OrcaCollector` (`status`, `diagnostics memory`, `worktree ps`, `bot item list`, `automations list` with `5.0s` timeout and `stale: true` fallback).
+- Initialize `backend/` (Python 3.12, `FastAPI`, `psutil`, `uvicorn`) using a Hexagonal (Ports & Adapters) layout.
+- Set up `SQLite` in `WAL` mode (`data/telemetry.db`) with hourly retention pruning per [System Architecture](architecture.md#4-sqlite-schema--retention).
+- Implement `HostCollector` (`5s` interval) and `OrcaCollector` (`status`, `diagnostics memory`, `worktree ps`, `bot list` -> `bot item list --bot <name>`, `automations list` with `5.0s` timeout and `stale: true` fallback).
 - Implement Alert Engine, `GET /api/health`, `GET /api/snapshot`, `GET /api/metrics/history`, `WS /ws/live`, and Bearer-protected `POST /api/actions/*`.
-- Write unit tests for CLI JSON parsers, SQLite retention pruning, and Bearer/UID auth guardrails.
+- Write unit and integration tests for CLI JSON parsers, SQLite retention pruning, and Bearer/UID action guardrails.
 
 ### Phase 2 — Mobile PWA MVP (~1–2 days)
 - Initialize `frontend/` (`React`, `Vite`, `Tailwind`), `manifest.webmanifest`, app icons (`192x192`, `512x512`), and Service Worker.
-- Build the 3 mobile-first tabs with iOS-style bottom navigation:
-  1. **Overview (Mission Control):** Headroom gauges (CPU, RAM, Temp, Battery), Orca Runtime status, active worktree/item counts, and alert banners.
+- Build the 3 mobile-first tabs with iOS-style bottom navigation (`Overview`, `Fleet`, `System`):
+  1. **Overview:** Headroom gauges (CPU, RAM, Temp, Battery), Orca Runtime status, active worktree/item counts, and alert banners.
   2. **Fleet & Workloads:** Worktree/Agent list with per-session RAM, Bots & Items (`needs-you` highlighted), and recent Automations.
-  3. **System & Actions:** `1h` / `6h` / `24h` history charts, Top Processes with safe Kill action, Quick Actions, and Event Timeline.
+  3. **System & Actions:** `1h` / `6h` / `24h` history charts, Top Processes with safe **End process** action, Quick Actions, and Event Timeline.
 - Implement `visibilitychange` (`hidden` -> `visible`) handler calling `GET /api/snapshot` + WebSocket exponential-backoff reconnect.
 - Serve compiled `dist/` directly from FastAPI on `127.0.0.1:8420`.
 
 ### Phase 3 — Hardening & Service-ification (~0.5 days)
-- Install `deploy/orca-remote-console.service` as a `systemd --user` unit.
-- Configure `tailscale serve --bg http://127.0.0.1:8420` for `.ts.net` HTTPS termination.
-- Verify real-device iPhone workflow (Safari -> Add to Home Screen, 5-minute lock/unlock resync, and safe quick actions).
+- Install `deploy/orca-remote-console.service` as a `systemd --user` unit, configure `tailscale serve`, and complete iPhone Add to Home Screen verification following [Operations Runbook](runbook.md).
 
 ---
 
@@ -61,22 +59,26 @@ flowchart LR
 orca-remote-console/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py          # FastAPI entry, static PWA serve, lifespan
-│   │   ├── config.py        # Settings (env, token, intervals)
-│   │   ├── db.py            # SQLite WAL setup & retention prune
-│   │   ├── collectors/
-│   │   │   ├── host.py      # psutil host & process metrics
-│   │   │   └── orca.py      # async orca CLI --json collectors
-│   │   ├── services/
-│   │   │   └── alerts.py    # threshold rules & event emitter
-│   │   └── routers/
-│   │       ├── telemetry.py # snapshot, history, ws/live
-│   │       └── actions.py   # safe control actions
+│   │   ├── domain/
+│   │   │   ├── models.py          # Core telemetry, fleet, and alert entities
+│   │   │   └── ports.py           # Collector, repository, and action protocols
+│   │   ├── application/           # Use-cases (snapshot, alerts, retention, actions)
+│   │   ├── adapters/              # psutil host, orca CLI, SQLite WAL, process/systemd
+│   │   └── entrypoints/
+│   │       ├── main.py            # FastAPI entry, static PWA serve, lifespan
+│   │       └── routers/           # telemetry.py, actions.py
 │   ├── tests/
+│   │   ├── unit/
+│   │   └── integration/
 │   └── pyproject.toml
 ├── frontend/
-│   ├── public/              # manifest.webmanifest, icons (192/512)
+│   ├── public/                    # manifest.webmanifest, icons (192/512)
 │   ├── src/
+│   │   ├── types/
+│   │   ├── services/
+│   │   ├── hooks/
+│   │   ├── components/
+│   │   └── pages/
 │   └── package.json
 ├── deploy/
 │   └── orca-remote-console.service  # systemd --user unit
