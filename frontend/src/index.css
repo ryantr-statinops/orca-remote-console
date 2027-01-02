@@ -19,6 +19,7 @@
     background-color: var(--color-canvas);
     color: #f1f5f9;
     font-family: var(--font-sans);
+    overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
 }
