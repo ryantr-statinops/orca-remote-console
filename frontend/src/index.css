@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #090d16;
+  --color-surface: #111827;
+  --color-hairline: rgba(255, 255, 255, 0.08);
+  --color-healthy: #10b981;
+  --color-warning: #f59e0b;
+  --color-critical: #f43f5e;
+  --color-orca: #38bdf8;
+
+  --font-sans: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.telemetry-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
