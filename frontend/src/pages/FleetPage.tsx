@@ -58,9 +58,11 @@ export function FleetPage({ snapshot, onRunAutomation }: FleetPageProps) {
     setIsRunningAutomation(true);
     try {
       await onRunAutomation(pendingAutomation.id);
-      setPendingAutomation(null);
+    } catch {
+      // Error toast is already displayed by App.
     } finally {
       setIsRunningAutomation(false);
+      setPendingAutomation(null);
     }
   };
 
