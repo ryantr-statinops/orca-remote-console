@@ -32,8 +32,7 @@ export function Toast({ toasts, onDismiss }: ToastProps) {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] mx-auto flex max-w-md flex-col gap-2 px-4"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-md flex-col gap-2 px-4"
     >
       {toasts.map((toast) => (
         <div
@@ -46,7 +45,7 @@ export function Toast({ toasts, onDismiss }: ToastProps) {
             type="button"
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss notification"
-            className="rounded-md px-1.5 py-0.5 text-xs text-slate-400 hover:bg-white/5 hover:text-slate-200"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md px-2.5 py-2 text-xs font-medium text-slate-400 hover:bg-white/5 hover:text-slate-200"
           >
             Dismiss
           </button>
