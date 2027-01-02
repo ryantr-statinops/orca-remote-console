@@ -61,6 +61,18 @@ const AUTOMATION_FILTERS: { id: AutomationFilter; label: string }[] = [
   { id: "paused", label: "Paused" },
 ];
 
+function formatPortProcessLabel(process: string | null | undefined): string {
+  const trimmed = process?.trim() ?? "";
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === "unknown" ||
+    trimmed.toLowerCase() === "unknown process"
+  ) {
+    return "System listener";
+  }
+  return trimmed;
+}
+
 function isClosedItem(item: OrcaBotItem): boolean {
   return CLOSED_ITEM_STATUSES.has(item.status.toLowerCase());
 }
@@ -144,7 +156,7 @@ export function FleetPage({
 
     const groups = new Map<string, PortGroup>();
     for (const entry of orca.ports) {
-      const processLabel = entry.process ?? "unknown process";
+      const processLabel = formatPortProcessLabel(entry.process);
       const key = `${entry.worktree_id ?? "__host__"}::${processLabel}`;
       let group = groups.get(key);
       if (!group) {
@@ -189,7 +201,7 @@ export function FleetPage({
     { id: "items", label: "Items", count: activeItemCount },
     {
       id: "worktrees",
-      label: "Worktrees & Ports",
+      label: "Worktrees",
       count: orca.worktrees.length + orca.ports.length,
     },
     { id: "automations", label: "Automations", count: orca.automations.length },
@@ -371,7 +383,7 @@ export function FleetPage({
 
       {activeSubTab === "worktrees" && (
         <div className="space-y-3">
-          <div className="rounded-xl border border-hairline bg-surface p-4">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Active Worktrees
@@ -394,7 +406,7 @@ export function FleetPage({
                 initialLimit={5}
                 itemLabel="worktrees"
                 searchable
-                searchPlaceholder="Search worktrees by name, repo, or branch..."
+                searchPlaceholder="Search worktrees or branch..."
                 filterFn={(wt, query) => {
                   const lower = query.toLowerCase();
                   return (
@@ -406,9 +418,9 @@ export function FleetPage({
                 }}
                 keyExtractor={(wt) => wt.worktree_id}
                 renderItem={(wt) => (
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-orca/25 bg-canvas/50 px-3 py-2.5 text-xs">
+                  <div className="flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-lg border border-orca/25 bg-canvas/50 px-3 py-2.5 text-xs">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span className="min-w-0 truncate font-medium text-slate-100">
                           {wt.display_name}
                         </span>
@@ -437,7 +449,7 @@ export function FleetPage({
             )}
           </div>
 
-          <div className="rounded-xl border border-hairline bg-surface p-4">
+          <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-hairline bg-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Listening Ports
@@ -458,7 +470,7 @@ export function FleetPage({
                 initialLimit={5}
                 itemLabel="port groups"
                 searchable
-                searchPlaceholder="Search ports by process, worktree, or port..."
+                searchPlaceholder="Search ports, process, worktree..."
                 filterFn={(group, query) => {
                   const lower = query.toLowerCase();
                   return (
@@ -492,33 +504,36 @@ export function FleetPage({
                   );
 
                   return (
-                    <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-canvas/50 px-3 py-2 text-xs">
-                      <div className="min-w-0 flex-1">
-                        <div className="min-w-0 truncate break-words font-medium text-slate-100">
-                          {group.process}
-                        </div>
-                        {group.worktreeId && (
-                          <div className="min-w-0 truncate text-slate-400">
-                            {group.worktreeName ?? group.worktreeId}
+                    <div className="min-w-0 max-w-full overflow-hidden rounded-lg border border-hairline bg-canvas/50 px-3 py-2.5 text-xs">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="min-w-0 truncate font-medium text-slate-100">
+                            {group.process}
                           </div>
-                        )}
-                      </div>
-                      <div className="telemetry-mono shrink-0 text-right text-slate-300">
-                        <div className="flex flex-wrap justify-end gap-x-2 gap-y-0.5">
-                          {uniquePorts.map((entry) => (
-                            <span key={`${entry.protocol}-${entry.port}`}>
-                              :{entry.port}{" "}
-                              <span className="text-slate-400">
-                                /{entry.protocol}
-                              </span>
-                            </span>
-                          ))}
+                          {group.worktreeId && (
+                            <div className="min-w-0 truncate text-[11px] text-slate-400">
+                              {group.worktreeName ?? group.worktreeId}
+                            </div>
+                          )}
                         </div>
                         {uniquePids.length > 0 && (
-                          <div className="text-[11px] text-slate-400">
+                          <span className="telemetry-mono shrink-0 rounded bg-white/5 px-1.5 py-0.5 text-[11px] text-slate-400">
                             PID {uniquePids.join(", ")}
-                          </div>
+                          </span>
                         )}
+                      </div>
+                      <div className="telemetry-mono mt-2 flex min-w-0 flex-wrap gap-1.5 text-slate-300">
+                        {uniquePorts.map((entry) => (
+                          <span
+                            key={`${entry.protocol}-${entry.port}`}
+                            className="inline-flex max-w-full items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px]"
+                          >
+                            <span>:{entry.port}</span>
+                            <span className="text-slate-400">
+                              /{entry.protocol}
+                            </span>
+                          </span>
+                        ))}
                       </div>
                     </div>
                   );
@@ -585,9 +600,9 @@ export function FleetPage({
                 </div>
               }
               renderItem={(automation) => (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-canvas/50 px-3 py-2.5 text-xs">
+                <div className="flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-lg border border-hairline bg-canvas/50 px-3 py-2.5 text-xs">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span className="min-w-0 truncate font-medium text-slate-100">
                         {automation.name}
                       </span>
