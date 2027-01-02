@@ -4,6 +4,7 @@ import { TelemetryCharts } from "../components/charts/TelemetryCharts";
 import { LogsDrawer } from "../components/LogsDrawer";
 import { ProcessListCard } from "../components/ProcessListCard";
 import { StorageBreakdownCard } from "../components/StorageBreakdownCard";
+import type { ToastTone } from "../components/Toast";
 import { TokenSettingsCard } from "../components/TokenSettingsCard";
 import type {
   AlertSeverity,
@@ -18,6 +19,7 @@ interface SystemPageProps {
   onTerminateProcess: (pid: number) => Promise<void>;
   onRestartOrca: () => Promise<void>;
   onAckEvent: (eventId: number) => Promise<void>;
+  onNotify?: (message: string, tone?: ToastTone) => void;
 }
 
 const SEVERITY_DOT: Record<AlertSeverity, string> = {
@@ -44,6 +46,7 @@ export function SystemPage({
   onTerminateProcess,
   onRestartOrca,
   onAckEvent,
+  onNotify,
 }: SystemPageProps) {
   const [pendingProcess, setPendingProcess] = useState<ProcessInfo | null>(
     null,
@@ -75,9 +78,11 @@ export function SystemPage({
     setIsSubmittingAction(true);
     try {
       await onTerminateProcess(pendingProcess.pid);
-      setPendingProcess(null);
+    } catch {
+      // Error toast is already displayed by App.
     } finally {
       setIsSubmittingAction(false);
+      setPendingProcess(null);
     }
   };
 
@@ -85,10 +90,24 @@ export function SystemPage({
     setIsSubmittingAction(true);
     try {
       await onRestartOrca();
-      setConfirmRestartOpen(false);
+    } catch {
+      // Error toast is already displayed by App.
     } finally {
       setIsSubmittingAction(false);
+      setConfirmRestartOpen(false);
     }
+  };
+
+  const handleRestartClick = () => {
+    if (!isOrcaSupervised) {
+      onNotify?.(
+        restartDisabledReason ??
+          "Restart Orca is disabled when orca serve is not managed by systemd --user.",
+        "info",
+      );
+      return;
+    }
+    setConfirmRestartOpen(true);
   };
 
   return (
@@ -113,9 +132,13 @@ export function SystemPage({
           </div>
           <button
             type="button"
-            disabled={!isOrcaSupervised}
-            onClick={() => setConfirmRestartOpen(true)}
-            className="shrink-0 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2 text-xs font-semibold text-warning hover:bg-warning/20 disabled:cursor-not-allowed disabled:border-hairline disabled:bg-canvas disabled:text-slate-500"
+            aria-disabled={!isOrcaSupervised}
+            onClick={handleRestartClick}
+            className={`shrink-0 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              isOrcaSupervised
+                ? "border-warning/40 bg-warning/10 text-warning hover:bg-warning/20"
+                : "cursor-not-allowed border-hairline bg-canvas text-slate-500"
+            }`}
           >
             Restart Orca
           </button>
