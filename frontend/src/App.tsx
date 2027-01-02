@@ -3,7 +3,12 @@ import { AppShell, type AppTab } from "./components/AppShell";
 import { TOAST_MESSAGES, type ToastItem, type ToastTone } from "./components/Toast";
 import { useTelemetryStream } from "./hooks/useTelemetryStream";
 import { FleetPage } from "./pages/FleetPage";
-import { OverviewPage } from "./pages/OverviewPage";
+import {
+  OverviewPage,
+  type FleetDeepLink,
+  type FleetItemStatusFilter,
+  type FleetSubTab,
+} from "./pages/OverviewPage";
 import { SystemPage } from "./pages/SystemPage";
 import {
   ackEvent,
@@ -19,6 +24,9 @@ import {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
+  const [fleetSubTab, setFleetSubTab] = useState<FleetSubTab>("items");
+  const [fleetStatusFilter, setFleetStatusFilter] =
+    useState<FleetItemStatusFilter>("active");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [storedToken, setStoredToken] = useState<string | null>(() =>
     initTokenOnboarding(),
@@ -131,6 +139,16 @@ export function App() {
     [addToast],
   );
 
+  const handleOpenFleet = useCallback((target?: FleetDeepLink) => {
+    if (target) {
+      setFleetSubTab(target.subTab);
+      if (target.subTab === "items") {
+        setFleetStatusFilter(target.statusFilter ?? "active");
+      }
+    }
+    setActiveTab("fleet");
+  }, []);
+
   return (
     <AppShell
       activeTab={activeTab}
@@ -154,7 +172,7 @@ export function App() {
         <OverviewPage
           snapshot={snapshot}
           onAckEvent={handleAckEvent}
-          onOpenFleet={() => setActiveTab("fleet")}
+          onOpenFleet={handleOpenFleet}
         />
       </div>
 
@@ -165,6 +183,10 @@ export function App() {
         <FleetPage
           snapshot={snapshot}
           onRunAutomation={handleRunAutomation}
+          subTab={fleetSubTab}
+          onSubTabChange={setFleetSubTab}
+          statusFilter={fleetStatusFilter}
+          onStatusFilterChange={setFleetStatusFilter}
         />
       </div>
 
