@@ -10,7 +10,13 @@ function formatStorageSize(bytes: number, sizeMb?: number): string {
   return `${mb.toFixed(1)} MiB`;
 }
 
-export function StorageBreakdownCard() {
+interface StorageBreakdownCardProps {
+  embedded?: boolean;
+}
+
+export function StorageBreakdownCard({
+  embedded = false,
+}: StorageBreakdownCardProps) {
   const [data, setData] = useState<StorageBreakdownResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,14 +49,24 @@ export function StorageBreakdownCard() {
   }, [refreshTick, loadStorage]);
 
   return (
-    <div className="rounded-xl border border-hairline bg-surface p-4">
+    <div
+      className={
+        embedded ? "" : "rounded-xl border border-hairline bg-surface p-4"
+      }
+    >
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Storage Breakdown
-          </h2>
+          {!embedded && (
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Storage Breakdown
+            </h2>
+          )}
           {data && (
-            <p className="telemetry-mono mt-0.5 text-[11px] text-slate-400">
+            <p
+              className={`telemetry-mono text-[11px] text-slate-400 ${
+                embedded ? "" : "mt-0.5"
+              }`}
+            >
               Total {formatStorageSize(data.total_bytes)}
               {data.cached ? " · cached" : ""}
             </p>
@@ -60,7 +76,7 @@ export function StorageBreakdownCard() {
           type="button"
           disabled={loading}
           onClick={() => setRefreshTick((tick) => tick + 1)}
-          className="rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-slate-100 disabled:opacity-50"
+          className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-slate-100 disabled:opacity-50"
         >
           Refresh
         </button>
@@ -89,10 +105,10 @@ export function StorageBreakdownCard() {
             return (
               <li
                 key={entry.path}
-                className="rounded-lg border border-hairline bg-canvas/50 px-3 py-2 text-xs"
+                className="min-w-0 rounded-lg border border-hairline bg-canvas/50 px-3 py-2 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-medium text-slate-100">
+                  <span className="min-w-0 truncate font-medium text-slate-100">
                     {entry.label}
                   </span>
                   <span className="telemetry-mono shrink-0 text-slate-200">
