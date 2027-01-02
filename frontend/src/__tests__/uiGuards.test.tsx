@@ -2,9 +2,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BottomActionSheet } from "../components/BottomActionSheet";
+import { AppShell } from "../components/AppShell";
 import { ProcessListCard } from "../components/ProcessListCard";
 import { TelemetryCharts } from "../components/charts/TelemetryCharts";
 import { OverviewPage } from "../pages/OverviewPage";
+import { SystemPage } from "../pages/SystemPage";
 import { fetchMetricsHistory } from "../services/api";
 import type { GpuMetrics, SnapshotResponse } from "../types/telemetry";
 
@@ -40,10 +42,18 @@ vi.mock("../components/charts/echartsSetup", () => {
   };
 });
 
-vi.mock("../services/api", () => ({
-  fetchMetricsHistory: vi.fn(),
-  fetchLogs: vi.fn(),
-}));
+vi.mock("../services/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../services/api")>();
+  return {
+    ...actual,
+    fetchMetricsHistory: vi.fn(),
+    fetchLogs: vi.fn(),
+    fetchStorageBreakdown: vi.fn().mockResolvedValue({
+      entries: [],
+      total_mb: 0,
+    }),
+  };
+});
 
 class MockResizeObserver {
   observe(): void {}
@@ -312,6 +322,96 @@ describe("UI guards and Pause-on-Inspect state", () => {
       type: "dataZoom",
       start: 0,
       end: 100,
+    });
+  });
+
+  it("applies safe-area-inset-top padding to AppShell header", () => {
+    render(
+      <AppShell
+        activeTab="overview"
+        onTabChange={vi.fn()}
+        connectionStatus="connected"
+        isStale={false}
+        isSyncing={false}
+        toasts={[]}
+        onDismissToast={vi.fn()}
+      >
+        <div>Body</div>
+      </AppShell>,
+    );
+
+    const header = screen.getByRole("banner");
+    expect(header).toHaveAttribute(
+      "style",
+      expect.stringContaining("env(safe-area-inset-top)"),
+    );
+  });
+
+  it("provides feedback on Restart Orca when unsupervised and closes sheet on error when supervised", async () => {
+    vi.mocked(fetchMetricsHistory).mockResolvedValue({
+      range: "1h",
+      resolution_s: 5,
+      host: [],
+      orca: [],
+    });
+
+    const onNotify = vi.fn();
+    const onRestartOrca = vi.fn().mockRejectedValue(new Error("token required"));
+
+    const desktopSnapshot = makeSnapshot(null);
+    const { rerender } = render(
+      <SystemPage
+        snapshot={desktopSnapshot}
+        storedToken={null}
+        onSaveToken={vi.fn()}
+        onTerminateProcess={vi.fn()}
+        onRestartOrca={onRestartOrca}
+        onAckEvent={vi.fn()}
+        onNotify={onNotify}
+      />,
+    );
+
+    const restartBtn = screen.getByRole("button", { name: "Restart Orca" });
+    expect(restartBtn).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(restartBtn);
+    expect(onNotify).toHaveBeenCalledWith(
+      "Orca is running under Orca Desktop (not systemd --user supervised).",
+      "info",
+    );
+    expect(
+      screen.queryByRole("dialog"),
+    ).not.toBeInTheDocument();
+
+    const supervisedSnapshot = makeSnapshot(null);
+    supervisedSnapshot.orca.status.app_running = false;
+    supervisedSnapshot.services.services = [
+      { name: "orca-serve", status: "active", active: true },
+    ];
+
+    rerender(
+      <SystemPage
+        snapshot={supervisedSnapshot}
+        storedToken={null}
+        onSaveToken={vi.fn()}
+        onTerminateProcess={vi.fn()}
+        onRestartOrca={onRestartOrca}
+        onAckEvent={vi.fn()}
+        onNotify={onNotify}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Restart Orca" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+
+    const confirmButtons = screen.getAllByRole("button", {
+      name: "Restart Orca",
+    });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(onRestartOrca).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 });

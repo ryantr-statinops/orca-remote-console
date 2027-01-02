@@ -17,7 +17,9 @@ export default defineConfig({
         theme_color: "#090D16",
         background_color: "#090D16",
         display: "standalone",
-        start_url: "/",
+        // Omit start_url so iOS Add to Home Screen preserves the #token= onboarding URL
+        // across Safari -> standalone PWA's isolated localStorage partition.
+        start_url: undefined,
         scope: "/",
         icons: [
           {
