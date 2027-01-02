@@ -1,7 +1,10 @@
 import { useCallback, useState } from "react";
 import { AppShell, type AppTab } from "./components/AppShell";
-import type { ToastItem, ToastTone } from "./components/Toast";
+import { TOAST_MESSAGES, type ToastItem, type ToastTone } from "./components/Toast";
 import { useTelemetryStream } from "./hooks/useTelemetryStream";
+import { FleetPage } from "./pages/FleetPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { ackEvent, runAutomation } from "./services/api";
 import {
   clearToken,
   initTokenOnboarding,
@@ -18,8 +21,14 @@ export function App() {
     () => storedToken ?? "",
   );
 
-  const { snapshot, connectionStatus, isSyncing, error } =
-    useTelemetryStream();
+  const {
+    snapshot,
+    connectionStatus,
+    isSyncing,
+    error,
+    applyAckedEvent,
+    refreshSnapshot,
+  } = useTelemetryStream();
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -41,6 +50,37 @@ export function App() {
       (snapshot.orca.meta.stale ||
         snapshot.host.meta.stale ||
         snapshot.services.meta.stale),
+  );
+
+  const handleAckEvent = useCallback(
+    async (eventId: number) => {
+      try {
+        const updated = await ackEvent(eventId);
+        applyAckedEvent(updated);
+        addToast(TOAST_MESSAGES.alertAcknowledged, "success");
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Unable to acknowledge alert";
+        addToast(message, "error");
+      }
+    },
+    [addToast, applyAckedEvent],
+  );
+
+  const handleRunAutomation = useCallback(
+    async (automationId: string) => {
+      try {
+        await runAutomation(automationId);
+        addToast(TOAST_MESSAGES.automationStarted, "success");
+        void refreshSnapshot();
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Unable to start automation";
+        addToast(message, "error");
+        throw err;
+      }
+    },
+    [addToast, refreshSnapshot],
   );
 
   const handleSaveToken = () => {
@@ -73,86 +113,18 @@ export function App() {
       )}
 
       {activeTab === "overview" && (
-        <section className="space-y-3">
-          <div className="rounded-xl border border-hairline bg-surface p-4">
-            <h2 className="text-sm font-medium text-slate-300">
-              Host &amp; Orca Summary
-            </h2>
-            {snapshot ? (
-              <div className="telemetry-mono mt-3 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-slate-400">CPU</div>
-                  <div className="text-base font-semibold text-slate-100">
-                    {snapshot.host.cpu_pct.toFixed(1)}%
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-400">RAM</div>
-                  <div className="text-base font-semibold text-slate-100">
-                    {snapshot.host.ram_pct.toFixed(1)}%
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-400">Worktrees</div>
-                  <div className="text-base font-semibold text-orca">
-                    {snapshot.orca.memory.worktree_count}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-400">Active Alerts</div>
-                  <div className="text-base font-semibold text-slate-100">
-                    {snapshot.events.filter((e) => !e.acked).length}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-2 text-sm text-slate-400">
-                Loading telemetry snapshot...
-              </p>
-            )}
-          </div>
-        </section>
+        <OverviewPage
+          snapshot={snapshot}
+          onAckEvent={handleAckEvent}
+          onOpenFleet={() => setActiveTab("fleet")}
+        />
       )}
 
       {activeTab === "fleet" && (
-        <section className="space-y-3">
-          <div className="rounded-xl border border-hairline bg-surface p-4">
-            <h2 className="text-sm font-medium text-slate-300">
-              Active Worktrees
-            </h2>
-            {snapshot && snapshot.orca.worktrees.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-400">
-                No active worktrees. Start a worktree in Orca to monitor its
-                session and memory here.
-              </p>
-            ) : snapshot ? (
-              <ul className="mt-3 space-y-2">
-                {snapshot.orca.worktrees.map((wt) => (
-                  <li
-                    key={wt.worktree_id}
-                    className="flex items-center justify-between rounded-lg border border-hairline bg-canvas/50 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <div className="font-medium text-slate-100">
-                        {wt.display_name}
-                      </div>
-                      <div className="text-slate-400">
-                        {wt.repo} {wt.branch ? `(${wt.branch})` : ""}
-                      </div>
-                    </div>
-                    <div className="telemetry-mono text-right text-slate-300">
-                      {wt.memory_mb} MiB
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-slate-400">
-                Loading fleet workloads...
-              </p>
-            )}
-          </div>
-        </section>
+        <FleetPage
+          snapshot={snapshot}
+          onRunAutomation={handleRunAutomation}
+        />
       )}
 
       {activeTab === "system" && (
