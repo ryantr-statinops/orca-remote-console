@@ -11,7 +11,7 @@ import type {
 import { getToken } from "./token";
 
 export const AUTH_REQUIRED_MESSAGE =
-  "Console token required. Enter your token in Settings to run actions.";
+  "Console token required. Enter your token in System -> Token Settings to run actions.";
 
 export class ApiError extends Error {
   readonly status: number;
