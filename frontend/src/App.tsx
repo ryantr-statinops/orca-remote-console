@@ -170,6 +170,7 @@ export function App() {
           onTerminateProcess={handleTerminateProcess}
           onRestartOrca={handleRestartOrca}
           onAckEvent={handleAckEvent}
+          onNotify={addToast}
         />
       )}
     </AppShell>
