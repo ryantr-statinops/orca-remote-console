@@ -6,6 +6,14 @@ interface AlertBannerProps {
   onAck: (eventId: number) => Promise<void>;
 }
 
+const MAX_VISIBLE_ALERTS = 2;
+
+const SEVERITY_RANK: Record<AlertSeverity, number> = {
+  critical: 3,
+  warning: 2,
+  info: 1,
+};
+
 const SEVERITY_STYLES: Record<
   AlertSeverity,
   { container: string; badge: string; label: string }
@@ -27,9 +35,12 @@ const SEVERITY_STYLES: Record<
   },
 };
 
+function toTimestampMs(ts: number): number {
+  return ts > 1_000_000_000_000 ? ts : ts * 1000;
+}
+
 function formatEventTime(ts: number): string {
-  const ms = ts > 1_000_000_000_000 ? ts : ts * 1000;
-  return new Date(ms).toLocaleTimeString([], {
+  return new Date(toTimestampMs(ts)).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -38,7 +49,24 @@ function formatEventTime(ts: number): string {
 
 export function AlertBanner({ events, onAck }: AlertBannerProps) {
   const [ackingIds, setAckingIds] = useState<Set<number>>(new Set());
-  const activeAlerts = events.filter((event) => !event.acked);
+  const [showAll, setShowAll] = useState(false);
+
+  const prioritizedAlerts = events
+    .filter((event) => !event.acked)
+    .sort((a, b) => {
+      const severityDiff =
+        (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0);
+      if (severityDiff !== 0) {
+        return severityDiff;
+      }
+      return toTimestampMs(b.ts) - toTimestampMs(a.ts);
+    });
+
+  const hasHiddenAlerts = prioritizedAlerts.length > MAX_VISIBLE_ALERTS;
+  const visibleAlerts =
+    hasHiddenAlerts && !showAll
+      ? prioritizedAlerts.slice(0, MAX_VISIBLE_ALERTS)
+      : prioritizedAlerts;
 
   const handleAck = async (eventId: number) => {
     setAckingIds((prev) => {
@@ -57,11 +85,11 @@ export function AlertBanner({ events, onAck }: AlertBannerProps) {
     }
   };
 
-  if (activeAlerts.length === 0) {
+  if (prioritizedAlerts.length === 0) {
     return (
       <div
         role="status"
-        className="flex items-center gap-2.5 rounded-xl border border-healthy/30 bg-healthy/10 px-3.5 py-3 text-sm text-healthy"
+        className="flex items-center gap-2.5 rounded-xl border border-healthy/30 bg-healthy/10 px-3.5 py-2.5 text-sm text-healthy"
       >
         <span className="h-2 w-2 shrink-0 rounded-full bg-healthy" />
         <span>All systems nominal — no active alerts.</span>
@@ -71,7 +99,7 @@ export function AlertBanner({ events, onAck }: AlertBannerProps) {
 
   return (
     <div className="space-y-2" aria-label="Active alerts">
-      {activeAlerts.map((event, index) => {
+      {visibleAlerts.map((event, index) => {
         const style = SEVERITY_STYLES[event.severity] ?? SEVERITY_STYLES.info;
         const isAcking = event.id !== null && ackingIds.has(event.id);
         const key = event.id ?? `${event.rule_id}-${event.ts}-${index}`;
@@ -96,7 +124,9 @@ export function AlertBanner({ events, onAck }: AlertBannerProps) {
                   {formatEventTime(event.ts)}
                 </span>
               </div>
-              <p className="text-sm text-slate-100">{event.message}</p>
+              <p className="min-w-0 break-words text-sm text-slate-100">
+                {event.message}
+              </p>
             </div>
 
             {event.id !== null && (
@@ -104,7 +134,7 @@ export function AlertBanner({ events, onAck }: AlertBannerProps) {
                 type="button"
                 disabled={isAcking}
                 onClick={() => void handleAck(event.id!)}
-                className="shrink-0 rounded-lg border border-white/15 bg-surface/80 px-3 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:bg-white/10 disabled:opacity-50"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-surface/80 px-3.5 py-2 text-xs font-medium text-slate-100 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca/70 disabled:opacity-50"
               >
                 {isAcking ? "Acking..." : "Ack"}
               </button>
@@ -112,6 +142,19 @@ export function AlertBanner({ events, onAck }: AlertBannerProps) {
           </div>
         );
       })}
+
+      {hasHiddenAlerts && (
+        <button
+          type="button"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((prev) => !prev)}
+          className="flex min-h-11 w-full items-center justify-center rounded-xl border border-hairline bg-surface px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-orca/40 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca/70"
+        >
+          {showAll
+            ? "Show fewer alerts"
+            : `View all ${prioritizedAlerts.length} alerts`}
+        </button>
+      )}
     </div>
   );
 }
