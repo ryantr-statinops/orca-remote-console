@@ -1,0 +1,18 @@
+[Unit]
+Description=Orca Remote Console Backend (FastAPI + Collectors)
+After=network-online.target orca-serve.service
+Wants=orca-serve.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/orca-remote-console/backend
+EnvironmentFile=%h/.config/orca-remote-console/env
+Environment="PATH=%h/.config/orca/linux-orca-cli-shim:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/usr/bin/env .venv/bin/uvicorn app.entrypoints.main:app --host 127.0.0.1 --port 8420
+Restart=always
+RestartSec=3
+MemoryHigh=90M
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
