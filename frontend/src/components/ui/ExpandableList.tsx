@@ -83,7 +83,9 @@ export function ExpandableList<T>({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={resolvedPlaceholder}
                 aria-label={resolvedPlaceholder}
-                className="min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-canvas py-2 pl-3 pr-11 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:border-orca focus:outline-none"
+                className={`min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-canvas py-2 pl-3 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:border-orca focus:outline-none ${
+                  query.length > 0 ? "pr-11" : "pr-3"
+                }`}
               />
               {query.length > 0 && (
                 <button
