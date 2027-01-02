@@ -72,20 +72,20 @@ export function ScrubReadoutBar({
         </span>
       </div>
 
-      <div className="telemetry-mono mt-1.5 grid grid-cols-3 gap-2 text-xs">
-        <div>
+      <div className="telemetry-mono mt-1.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs sm:grid-cols-3">
+        <div className="min-w-0">
           <div className="text-[10px] text-slate-400">Host CPU</div>
           <div className="font-semibold text-orca">
             {data.cpuPct !== null ? `${data.cpuPct.toFixed(1)}%` : "--"}
           </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="text-[10px] text-slate-400">Host Temp</div>
           <div className="font-semibold text-warning">
             {data.tempC !== null ? `${data.tempC.toFixed(1)}°C` : "--"}
           </div>
         </div>
-        <div>
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <div className="text-[10px] text-slate-400">Worktree RAM</div>
           <div className="font-semibold text-healthy">
             {data.worktreeRamMb !== null
@@ -93,7 +93,7 @@ export function ScrubReadoutBar({
               : "--"}
           </div>
           {data.appRamMb !== null && (
-            <div className="text-[10px] text-slate-500">
+            <div className="truncate text-[10px] text-slate-500">
               App {Math.round(data.appRamMb)} MiB
               {data.worktreeCount !== null ? ` · ${data.worktreeCount} wt` : ""}
             </div>

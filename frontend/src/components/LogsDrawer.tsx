@@ -15,6 +15,7 @@ const DEFAULT_LOG_LINES = 150;
 export function LogsDrawer() {
   const [isOpen, setIsOpen] = useState(false);
   const [source, setSource] = useState<AllowlistedLogSource>("console");
+  const [wrapLines, setWrapLines] = useState(true);
   const [data, setData] = useState<LogsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export function LogsDrawer() {
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           aria-expanded={isOpen}
-          className="rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-orca/40 hover:text-orca"
+          className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs font-medium text-slate-200 hover:border-orca/40 hover:text-orca"
         >
           {isOpen ? "Hide logs" : "View logs"}
         </button>
@@ -92,7 +93,7 @@ export function LogsDrawer() {
                     key={item.id}
                     type="button"
                     onClick={() => setSource(item.id)}
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                         ? "border-orca bg-orca/20 text-orca"
                         : "border-hairline bg-canvas/50 text-slate-400 hover:text-slate-200"
@@ -103,14 +104,28 @@ export function LogsDrawer() {
                 );
               })}
             </div>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => setRefreshTick((tick) => tick + 1)}
-              className="rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-slate-100 disabled:opacity-50"
-            >
-              Refresh
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={wrapLines}
+                onClick={() => setWrapLines((prev) => !prev)}
+                className={`min-h-11 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  wrapLines
+                    ? "border-orca bg-orca/20 text-orca"
+                    : "border-hairline bg-canvas text-slate-300 hover:text-slate-100"
+                }`}
+              >
+                Wrap
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setRefreshTick((tick) => tick + 1)}
+                className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-slate-100 disabled:opacity-50"
+              >
+                Refresh
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -127,7 +142,11 @@ export function LogsDrawer() {
               No log lines available for this source.
             </p>
           ) : (
-            <pre className="telemetry-mono max-h-72 overflow-auto rounded-lg border border-hairline bg-canvas p-3 text-[11px] leading-relaxed text-slate-300">
+            <pre
+              className={`telemetry-mono max-h-72 overflow-auto rounded-lg border border-hairline bg-canvas p-3 text-[11px] leading-relaxed text-slate-300 ${
+                wrapLines ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+              }`}
+            >
               {data.lines.join("\n")}
             </pre>
           )}

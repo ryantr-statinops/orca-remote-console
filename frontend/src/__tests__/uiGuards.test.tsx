@@ -212,7 +212,7 @@ describe("UI guards and Pause-on-Inspect state", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("disables termination button for protected processes", () => {
+  it("shows compact protected badge for protected processes and allows ending unprotected processes", () => {
     const onRequestEndProcess = vi.fn();
     render(
       <ProcessListCard
@@ -241,11 +241,17 @@ describe("UI guards and Pause-on-Inspect state", () => {
     const protectedBtn = screen.getByRole("button", {
       name: "Protected system process",
     });
-    expect(protectedBtn).toBeDisabled();
+    expect(protectedBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(protectedBtn);
+    expect(protectedBtn).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText(/Protected system process — cannot be terminated/),
+    ).toBeInTheDocument();
 
-    const endBtn = screen.getByRole("button", { name: "End process" });
-    expect(endBtn).toBeEnabled();
-    fireEvent.click(endBtn);
+    const endButtons = screen.getAllByRole("button", { name: "End process" });
+    expect(endButtons).toHaveLength(1);
+    expect(endButtons[0]).toBeEnabled();
+    fireEvent.click(endButtons[0]);
     expect(onRequestEndProcess).toHaveBeenCalledWith(
       expect.objectContaining({ pid: 2222, name: "python" }),
     );
@@ -362,8 +368,6 @@ describe("UI guards and Pause-on-Inspect state", () => {
     const { rerender } = render(
       <SystemPage
         snapshot={desktopSnapshot}
-        storedToken={null}
-        onSaveToken={vi.fn()}
         onTerminateProcess={vi.fn()}
         onRestartOrca={onRestartOrca}
         onAckEvent={vi.fn()}
@@ -391,8 +395,6 @@ describe("UI guards and Pause-on-Inspect state", () => {
     rerender(
       <SystemPage
         snapshot={supervisedSnapshot}
-        storedToken={null}
-        onSaveToken={vi.fn()}
         onTerminateProcess={vi.fn()}
         onRestartOrca={onRestartOrca}
         onAckEvent={vi.fn()}

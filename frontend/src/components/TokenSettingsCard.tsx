@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AUTH_REQUIRED_MESSAGE } from "../services/api";
 
 interface TokenSettingsCardProps {
@@ -12,6 +12,10 @@ export function TokenSettingsCard({
 }: TokenSettingsCardProps) {
   const [tokenInput, setTokenInput] = useState<string>(() => storedToken ?? "");
   const [showToken, setShowToken] = useState(false);
+
+  useEffect(() => {
+    setTokenInput(storedToken ?? "");
+  }, [storedToken]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,18 +59,18 @@ export function TokenSettingsCard({
           aria-label="Console token"
           autoComplete="off"
           spellCheck={false}
-          className="telemetry-mono min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-orca focus:outline-none"
+          className="telemetry-mono min-h-11 min-w-[10rem] flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:border-orca focus:outline-none"
         />
         <button
           type="button"
           onClick={() => setShowToken((prev) => !prev)}
-          className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs font-medium text-slate-300 hover:text-slate-100"
+          className="min-h-11 min-w-11 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs font-medium text-slate-300 hover:text-slate-100"
         >
           {showToken ? "Hide" : "Show"}
         </button>
         <button
           type="submit"
-          className="rounded-lg bg-orca/20 px-3.5 py-2 text-xs font-medium text-orca hover:bg-orca/30"
+          className="min-h-11 rounded-lg bg-orca/20 px-3.5 py-2 text-xs font-medium text-orca hover:bg-orca/30"
         >
           Save
         </button>
@@ -74,7 +78,7 @@ export function TokenSettingsCard({
           <button
             type="button"
             onClick={handleClear}
-            className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs font-medium text-slate-400 hover:text-critical"
+            className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs font-medium text-slate-400 hover:text-critical"
           >
             Clear
           </button>

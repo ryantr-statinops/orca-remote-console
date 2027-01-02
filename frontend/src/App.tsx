@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { AppShell, type AppTab } from "./components/AppShell";
+import { BottomActionSheet } from "./components/BottomActionSheet";
 import { TOAST_MESSAGES, type ToastItem, type ToastTone } from "./components/Toast";
+import { TokenSettingsCard } from "./components/TokenSettingsCard";
 import { useTelemetryStream } from "./hooks/useTelemetryStream";
 import { FleetPage } from "./pages/FleetPage";
 import {
@@ -28,6 +30,7 @@ export function App() {
   const [fleetStatusFilter, setFleetStatusFilter] =
     useState<FleetItemStatusFilter>("active");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [storedToken, setStoredToken] = useState<string | null>(() =>
     initTokenOnboarding(),
   );
@@ -158,6 +161,41 @@ export function App() {
       isSyncing={isSyncing}
       toasts={toasts}
       onDismissToast={dismissToast}
+      headerActions={
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Settings"
+          title="Settings"
+          className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-hairline bg-surface text-slate-300 transition-colors hover:border-orca/40 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca/70"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            className="h-5 w-5"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065Z"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+            />
+          </svg>
+          {!storedToken && (
+            <span
+              aria-hidden="true"
+              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-warning"
+            />
+          )}
+        </button>
+      }
     >
       {error && !snapshot && (
         <div className="mb-3 rounded-xl border border-critical/40 bg-critical/10 p-3.5 text-sm text-critical">
@@ -196,14 +234,24 @@ export function App() {
       >
         <SystemPage
           snapshot={snapshot}
-          storedToken={storedToken}
-          onSaveToken={handleSaveToken}
           onTerminateProcess={handleTerminateProcess}
           onRestartOrca={handleRestartOrca}
           onAckEvent={handleAckEvent}
           onNotify={addToast}
         />
       </div>
+
+      <BottomActionSheet
+        open={settingsOpen}
+        title="Settings"
+        cancelLabel="Close"
+        onCancel={() => setSettingsOpen(false)}
+      >
+        <TokenSettingsCard
+          storedToken={storedToken}
+          onSaveToken={handleSaveToken}
+        />
+      </BottomActionSheet>
     </AppShell>
   );
 }
