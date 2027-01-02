@@ -80,7 +80,7 @@ export function SystemPage({
   const subViewOptions: SegmentedOption<SystemSubView>[] = [
     { id: "charts", label: "Charts" },
     { id: "processes", label: "Processes", count: processes.length },
-    { id: "events-logs", label: "Events & Logs", count: events.length },
+    { id: "events-logs", label: "Events", count: events.length },
   ];
 
   const handleAck = async (eventId: number) => {
@@ -170,7 +170,7 @@ export function SystemPage({
           />
 
           {/* Quick Actions */}
-          <div className="rounded-xl border border-hairline bg-surface p-4">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -214,7 +214,7 @@ export function SystemPage({
       {subView === "events-logs" && (
         <div className="space-y-3">
           {/* Event Timeline */}
-          <div className="rounded-xl border border-hairline bg-surface p-4">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Event Timeline
@@ -231,7 +231,7 @@ export function SystemPage({
                 initialLimit={5}
                 itemLabel="events"
                 searchable
-                searchPlaceholder="Search events by rule or message..."
+                searchPlaceholder="Search events or messages..."
                 filterFn={(ev, query) => {
                   const lower = query.toLowerCase();
                   return (
@@ -272,7 +272,7 @@ export function SystemPage({
                 renderItem={(ev) => {
                   const isAcking = ev.id !== null && ackingIds.has(ev.id);
                   return (
-                    <div className="flex items-start justify-between gap-3 rounded-lg border border-hairline bg-canvas/50 px-3 py-2.5 text-xs">
+                    <div className="flex min-w-0 items-start justify-between gap-3 overflow-hidden rounded-lg border border-hairline bg-canvas/50 px-3 py-2.5 text-xs">
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span
