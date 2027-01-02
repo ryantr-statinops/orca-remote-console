@@ -62,7 +62,10 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/95 px-4 py-3 backdrop-blur">
+      <header
+        className="sticky top-0 z-30 border-b border-hairline bg-canvas/95 px-4 pb-3 backdrop-blur"
+        style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}
+      >
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <h1 className="text-lg font-semibold tracking-tight text-slate-100">
             {currentTab.pageHeader}
