@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { AppShell, type AppTab } from "./components/AppShell";
+import { TelemetryCharts } from "./components/charts/TelemetryCharts";
 import { TOAST_MESSAGES, type ToastItem, type ToastTone } from "./components/Toast";
 import { useTelemetryStream } from "./hooks/useTelemetryStream";
 import { FleetPage } from "./pages/FleetPage";
@@ -129,6 +130,11 @@ export function App() {
 
       {activeTab === "system" && (
         <section className="space-y-3">
+          <TelemetryCharts
+            events={snapshot?.events ?? []}
+            latestHost={snapshot?.host ?? null}
+            latestOrca={snapshot?.orca ?? null}
+          />
           <div className="rounded-xl border border-hairline bg-surface p-4">
             <h2 className="text-sm font-medium text-slate-300">
               Token Settings
