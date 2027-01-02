@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { BottomActionSheet } from "../components/BottomActionSheet";
 import type { OrcaAutomation, SnapshotResponse } from "../types/telemetry";
 
 interface FleetPageProps {
@@ -349,49 +350,17 @@ export function FleetPage({ snapshot, onRunAutomation }: FleetPageProps) {
       </div>
 
       {/* Bottom Action Sheet for Run automation */}
-      {pendingAutomation && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="run-automation-title"
-        >
-          <div
-            className="w-full max-w-2xl rounded-t-2xl border-t border-hairline bg-surface p-5 shadow-2xl"
-            style={{
-              paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))",
-            }}
-          >
-            <h3
-              id="run-automation-title"
-              className="text-base font-semibold text-slate-100"
-            >
-              Run {pendingAutomation.name}?
-            </h3>
-            <p className="mt-1.5 text-sm text-slate-400">
-              This starts a new automation run on the host.
-            </p>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-              <button
-                type="button"
-                disabled={isRunningAutomation}
-                onClick={() => void handleConfirmRun()}
-                className="min-h-11 flex-1 rounded-xl bg-orca px-4 py-2.5 text-sm font-semibold text-canvas hover:bg-orca/90 disabled:opacity-50"
-              >
-                {isRunningAutomation ? "Starting..." : "Run automation"}
-              </button>
-              <button
-                type="button"
-                disabled={isRunningAutomation}
-                onClick={() => setPendingAutomation(null)}
-                className="min-h-11 flex-1 rounded-xl border border-hairline bg-canvas px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-slate-100 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BottomActionSheet
+        open={pendingAutomation !== null}
+        title={pendingAutomation ? `Run ${pendingAutomation.name}?` : ""}
+        body="This starts a new automation run on the host."
+        confirmLabel="Run automation"
+        confirmTone="primary"
+        isLoading={isRunningAutomation}
+        loadingLabel="Starting..."
+        onConfirm={handleConfirmRun}
+        onCancel={() => setPendingAutomation(null)}
+      />
     </section>
   );
 }

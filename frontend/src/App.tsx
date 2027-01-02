@@ -1,11 +1,16 @@
 import { useCallback, useState } from "react";
 import { AppShell, type AppTab } from "./components/AppShell";
-import { TelemetryCharts } from "./components/charts/TelemetryCharts";
 import { TOAST_MESSAGES, type ToastItem, type ToastTone } from "./components/Toast";
 import { useTelemetryStream } from "./hooks/useTelemetryStream";
 import { FleetPage } from "./pages/FleetPage";
 import { OverviewPage } from "./pages/OverviewPage";
-import { ackEvent, runAutomation } from "./services/api";
+import { SystemPage } from "./pages/SystemPage";
+import {
+  ackEvent,
+  restartOrca,
+  runAutomation,
+  terminateProcess,
+} from "./services/api";
 import {
   clearToken,
   initTokenOnboarding,
@@ -17,9 +22,6 @@ export function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [storedToken, setStoredToken] = useState<string | null>(() =>
     initTokenOnboarding(),
-  );
-  const [tokenInput, setTokenInput] = useState<string>(
-    () => storedToken ?? "",
   );
 
   const {
@@ -84,18 +86,50 @@ export function App() {
     [addToast, refreshSnapshot],
   );
 
-  const handleSaveToken = () => {
-    const trimmed = tokenInput.trim();
-    if (!trimmed) {
-      clearToken();
-      setStoredToken(null);
-      addToast("Console token cleared", "info");
-      return;
+  const handleTerminateProcess = useCallback(
+    async (pid: number) => {
+      try {
+        await terminateProcess(pid);
+        addToast(TOAST_MESSAGES.processEnded, "success");
+        void refreshSnapshot();
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Unable to end process";
+        addToast(message, "error");
+        throw err;
+      }
+    },
+    [addToast, refreshSnapshot],
+  );
+
+  const handleRestartOrca = useCallback(async () => {
+    try {
+      await restartOrca();
+      addToast(TOAST_MESSAGES.orcaRestarted, "success");
+      void refreshSnapshot();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to restart Orca";
+      addToast(message, "error");
+      throw err;
     }
-    setToken(trimmed);
-    setStoredToken(trimmed);
-    addToast("Console token saved", "success");
-  };
+  }, [addToast, refreshSnapshot]);
+
+  const handleSaveToken = useCallback(
+    (nextToken: string) => {
+      const trimmed = nextToken.trim();
+      if (!trimmed) {
+        clearToken();
+        setStoredToken(null);
+        addToast("Console token cleared", "info");
+        return;
+      }
+      setToken(trimmed);
+      setStoredToken(trimmed);
+      addToast("Console token saved", "success");
+    },
+    [addToast],
+  );
 
   return (
     <AppShell
@@ -129,40 +163,14 @@ export function App() {
       )}
 
       {activeTab === "system" && (
-        <section className="space-y-3">
-          <TelemetryCharts
-            events={snapshot?.events ?? []}
-            latestHost={snapshot?.host ?? null}
-            latestOrca={snapshot?.orca ?? null}
-          />
-          <div className="rounded-xl border border-hairline bg-surface p-4">
-            <h2 className="text-sm font-medium text-slate-300">
-              Token Settings
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              {storedToken
-                ? "Console token is stored for authenticated actions."
-                : "Console token required. Enter your token in Settings to run actions."}
-            </p>
-            <div className="mt-3 flex gap-2">
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(event) => setTokenInput(event.target.value)}
-                placeholder="Paste CONSOLE_TOKEN"
-                aria-label="Console token"
-                className="telemetry-mono min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-orca focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleSaveToken}
-                className="rounded-lg bg-orca/20 px-3.5 py-2 text-xs font-medium text-orca hover:bg-orca/30"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </section>
+        <SystemPage
+          snapshot={snapshot}
+          storedToken={storedToken}
+          onSaveToken={handleSaveToken}
+          onTerminateProcess={handleTerminateProcess}
+          onRestartOrca={handleRestartOrca}
+          onAckEvent={handleAckEvent}
+        />
       )}
     </AppShell>
   );
