@@ -60,15 +60,13 @@ export function SegmentedControl<T extends string | number = string>({
     tabRefs.current[nextIndex]?.focus();
   };
 
-  return (
+  const tablist = (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex w-full min-w-0 items-center gap-1 rounded-xl border border-hairline p-1 ${
-        sticky
-          ? "sticky top-0 z-20 bg-surface/95 backdrop-blur"
-          : "bg-surface"
-      } ${className}`}
+      className={`flex w-full min-w-0 items-center gap-1 rounded-xl border border-hairline bg-surface p-1 ${
+        sticky ? "" : className
+      }`}
     >
       {options.map((option, index) => {
         const isActive = option.id === value;
@@ -84,7 +82,7 @@ export function SegmentedControl<T extends string | number = string>({
             tabIndex={isActive || (!hasSelectedOption && index === 0) ? 0 : -1}
             onClick={() => onChange(option.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca/70 ${
+            className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca/70 ${
               isActive
                 ? "bg-canvas text-slate-100 ring-1 ring-hairline"
                 : "text-slate-400 hover:text-slate-200"
@@ -107,4 +105,16 @@ export function SegmentedControl<T extends string | number = string>({
       })}
     </div>
   );
+
+  if (sticky) {
+    return (
+      <div
+        className={`sticky top-0 z-20 -mx-4 bg-canvas px-4 pt-1 pb-2 ${className}`}
+      >
+        {tablist}
+      </div>
+    );
+  }
+
+  return tablist;
 }

@@ -27,7 +27,13 @@ describe("SegmentedControl", () => {
     );
 
     const tablist = screen.getByRole("tablist", { name: "Fleet sections" });
-    expect(tablist).toHaveClass("sticky");
+    const stickyWrapper = tablist.parentElement as HTMLElement;
+    expect(stickyWrapper).toHaveClass("sticky", "top-0", "bg-canvas", "-mx-4", "px-4");
+    expect(stickyWrapper.className).not.toContain("/95");
+    expect(stickyWrapper.className).not.toContain("backdrop-blur");
+    expect(tablist).toHaveClass("bg-surface");
+    expect(tablist.className).not.toContain("bg-surface/95");
+    expect(tablist.className).not.toContain("backdrop-blur");
 
     const tabs = screen.getAllByRole("tab");
     expect(tabs).toHaveLength(3);
@@ -202,12 +208,13 @@ describe("ExpandableList", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
 
     const input = screen.getByPlaceholderText("Filter workers...");
-    expect(input).toHaveClass("text-base", "sm:text-xs", "min-h-11");
+    expect(input).toHaveClass("text-base", "sm:text-xs", "min-h-11", "pr-3");
     expect(
       screen.queryByRole("button", { name: "Clear search" }),
     ).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: "Worker 7" } });
+    expect(input).toHaveClass("pr-11");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("Worker 7")).toBeInTheDocument();
     expect(

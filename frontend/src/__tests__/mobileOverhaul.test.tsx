@@ -16,6 +16,7 @@ import { ProcessListCard } from "../components/ProcessListCard";
 import { TokenSettingsCard } from "../components/TokenSettingsCard";
 import { TelemetryCharts } from "../components/charts/TelemetryCharts";
 import { echarts } from "../components/charts/echartsSetup";
+import { FleetPage } from "../pages/FleetPage";
 import { SystemPage } from "../pages/SystemPage";
 import { fetchLogs, fetchMetricsHistory } from "../services/api";
 import type { AlertEvent, ProcessInfo, SnapshotResponse } from "../types/telemetry";
@@ -282,22 +283,22 @@ describe("Phase 4 Mobile UX Overhaul regression guards", () => {
     expect(settingsBtn).toHaveClass("min-h-11", "min-w-11");
     expect(settingsBtn.querySelector(".bg-warning")).toBeInTheDocument();
 
-    // Switch to Fleet -> select Worktrees & Ports sub-tab
+    // Switch to Fleet -> select Worktrees sub-tab
     fireEvent.click(screen.getByRole("button", { name: "Fleet" }));
     const fleetTablist = screen.getByRole("tablist", { name: "Fleet sections" });
     const worktreesTab = within(fleetTablist).getByRole("tab", {
-      name: /Worktrees & Ports/i,
+      name: /Worktrees/i,
     });
     fireEvent.click(worktreesTab);
     expect(worktreesTab).toHaveAttribute("aria-selected", "true");
 
-    // Switch to System -> select Events & Logs sub-tab and toggle Unacked only
+    // Switch to System -> select Events sub-tab and toggle Unacked only
     fireEvent.click(screen.getByRole("button", { name: "System" }));
     const systemTablist = screen.getByRole("tablist", {
       name: "System sections",
     });
     const eventsLogsTab = within(systemTablist).getByRole("tab", {
-      name: /Events & Logs/i,
+      name: /Events/i,
     });
     fireEvent.click(eventsLogsTab);
     expect(eventsLogsTab).toHaveAttribute("aria-selected", "true");
@@ -312,7 +313,7 @@ describe("Phase 4 Mobile UX Overhaul regression guards", () => {
     expect(
       within(screen.getByRole("tablist", { name: "Fleet sections" })).getByRole(
         "tab",
-        { name: /Worktrees & Ports/i },
+        { name: /Worktrees/i },
       ),
     ).toHaveAttribute("aria-selected", "true");
 
@@ -320,7 +321,7 @@ describe("Phase 4 Mobile UX Overhaul regression guards", () => {
     expect(
       within(
         screen.getByRole("tablist", { name: "System sections" }),
-      ).getByRole("tab", { name: /Events & Logs/i }),
+      ).getByRole("tab", { name: /Events/i }),
     ).toHaveAttribute("aria-selected", "true");
     expect(
       screen.getByRole("button", { name: /Unacked only/i }),
@@ -441,11 +442,11 @@ describe("Phase 4 Mobile UX Overhaul regression guards", () => {
     expect(tabs.map((t) => t.textContent)).toEqual([
       "Charts",
       "Processes7",
-      "Events & Logs7",
+      "Events7",
     ]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
-    // Switch to Events & Logs
+    // Switch to Events
     fireEvent.click(tabs[2]);
     expect(screen.getByText("Event Timeline")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
@@ -683,5 +684,76 @@ describe("Phase 4 Mobile UX Overhaul regression guards", () => {
     unmount();
     expect(document.body.style.overflow).toBe("auto");
     expect(main.style.overflow).toBe("auto");
+  });
+
+  it("renders FleetPage SegmentedControl with solid top-0 bg-canvas sticky wrapper and short labels", () => {
+    const snapshot = makeSnapshot();
+    render(
+      <FleetPage
+        snapshot={snapshot}
+        onRunAutomation={vi.fn()}
+        subTab="worktrees"
+      />,
+    );
+
+    const tablist = screen.getByRole("tablist", { name: "Fleet sections" });
+    const stickyWrapper = tablist.parentElement as HTMLElement;
+    expect(stickyWrapper).toHaveClass(
+      "sticky",
+      "top-0",
+      "z-20",
+      "-mx-4",
+      "px-4",
+      "bg-canvas",
+    );
+    expect(stickyWrapper.className).not.toContain("/95");
+    expect(stickyWrapper.className).not.toContain("backdrop-blur");
+    expect(tablist).toHaveClass("bg-surface");
+    expect(tablist.className).not.toContain("/95");
+    expect(tablist.className).not.toContain("backdrop-blur");
+
+    const tabs = within(tablist).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      "Items1",
+      "Worktrees1",
+      "Automations0",
+    ]);
+  });
+
+  it("renders FleetPage Listening Ports with wrapped port pills, overflow guards, short placeholder, and fallback process label", () => {
+    const snapshot = makeSnapshot();
+    snapshot.orca.ports = [
+      { port: 53, protocol: "unknown", process: "", worktree_id: null, pid: null },
+      { port: 443, protocol: "https", process: null, worktree_id: null, pid: null },
+      { port: 631, protocol: "unknown", process: "unknown", worktree_id: null, pid: null },
+      { port: 6768, protocol: "unknown", process: "", worktree_id: "wt-1", pid: 4301 },
+      { port: 43483, protocol: "unknown", process: "", worktree_id: "wt-1", pid: 4301 },
+    ];
+
+    render(
+      <FleetPage
+        snapshot={snapshot}
+        onRunAutomation={vi.fn()}
+        subTab="worktrees"
+      />,
+    );
+
+    expect(
+      screen.getByPlaceholderText("Search ports, process, worktree..."),
+    ).toBeInTheDocument();
+
+    const fallbackLabels = screen.getAllByText("System listener");
+    expect(fallbackLabels).toHaveLength(2);
+    expect(screen.getByText("PID 4301")).toBeInTheDocument();
+
+    const port53 = screen.getByText(":53");
+    const portsWrapContainer = port53.closest(".flex-wrap") as HTMLElement;
+    expect(portsWrapContainer).toHaveClass("flex-wrap", "gap-1.5", "min-w-0");
+
+    const rowCard = portsWrapContainer.parentElement as HTMLElement;
+    expect(rowCard).toHaveClass("min-w-0", "max-w-full", "overflow-hidden");
+
+    const sectionCard = rowCard.closest(".rounded-xl") as HTMLElement;
+    expect(sectionCard).toHaveClass("min-w-0", "max-w-full", "overflow-hidden");
   });
 });
