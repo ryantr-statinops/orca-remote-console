@@ -24,6 +24,7 @@ interface AppShellProps {
   isSyncing: boolean;
   toasts: ToastItem[];
   onDismissToast: (id: string) => void;
+  headerActions?: ReactNode;
   children: ReactNode;
 }
 
@@ -35,6 +36,7 @@ export function AppShell({
   isSyncing,
   toasts,
   onDismissToast,
+  headerActions,
   children,
 }: AppShellProps) {
   const currentTab = TABS.find((tab) => tab.id === activeTab) ?? TABS[0];
@@ -61,16 +63,16 @@ export function AppShell({
         : "bg-critical/15 text-critical";
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-slate-100">
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-slate-100">
       <header
-        className="sticky top-0 z-30 border-b border-hairline bg-canvas/95 px-4 pb-3 backdrop-blur"
+        className="shrink-0 z-30 border-b border-hairline bg-canvas pb-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}
       >
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
-          <h1 className="text-lg font-semibold tracking-tight text-slate-100">
+          <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight text-slate-100">
             {currentTab.pageHeader}
           </h1>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {isSyncing && (
               <span
                 role="status"
@@ -85,37 +87,40 @@ export function AppShell({
               <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
               {statusLabel}
             </span>
+            {headerActions}
           </div>
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 px-4 pt-3 pb-24">
-        {connectionStatus === "disconnected" && (
-          <div
-            role="alert"
-            className="rounded-xl border border-critical/40 bg-critical/10 px-3.5 py-2.5 text-xs font-medium text-critical"
-          >
-            Connection lost — reconnecting to host...
-          </div>
-        )}
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+          {connectionStatus === "disconnected" && (
+            <div
+              role="alert"
+              className="rounded-xl border border-critical/40 bg-critical/10 px-3.5 py-2.5 text-xs font-medium text-critical"
+            >
+              Connection lost — reconnecting to host...
+            </div>
+          )}
 
-        {isStale && (
-          <div
-            role="status"
-            className="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-xs font-medium text-warning"
-          >
-            Showing cached Orca data — latest refresh timed out.
-          </div>
-        )}
+          {isStale && (
+            <div
+              role="status"
+              className="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-xs font-medium text-warning"
+            >
+              Showing cached Orca data — latest refresh timed out.
+            </div>
+          )}
 
-        <main className="flex-1">{children}</main>
-      </div>
+          {children}
+        </div>
+      </main>
 
       <Toast toasts={toasts} onDismiss={onDismissToast} />
 
       <nav
         aria-label="Primary navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface/95 backdrop-blur"
+        className="shrink-0 z-40 border-t border-hairline bg-surface pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="mx-auto grid max-w-2xl grid-cols-3">

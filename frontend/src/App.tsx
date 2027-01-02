@@ -147,22 +147,31 @@ export function App() {
         </div>
       )}
 
-      {activeTab === "overview" && (
+      <div
+        className={activeTab === "overview" ? undefined : "hidden"}
+        hidden={activeTab !== "overview"}
+      >
         <OverviewPage
           snapshot={snapshot}
           onAckEvent={handleAckEvent}
           onOpenFleet={() => setActiveTab("fleet")}
         />
-      )}
+      </div>
 
-      {activeTab === "fleet" && (
+      <div
+        className={activeTab === "fleet" ? undefined : "hidden"}
+        hidden={activeTab !== "fleet"}
+      >
         <FleetPage
           snapshot={snapshot}
           onRunAutomation={handleRunAutomation}
         />
-      )}
+      </div>
 
-      {activeTab === "system" && (
+      <div
+        className={activeTab === "system" ? undefined : "hidden"}
+        hidden={activeTab !== "system"}
+      >
         <SystemPage
           snapshot={snapshot}
           storedToken={storedToken}
@@ -172,7 +181,7 @@ export function App() {
           onAckEvent={handleAckEvent}
           onNotify={addToast}
         />
-      )}
+      </div>
     </AppShell>
   );
 }
